@@ -1,0 +1,16 @@
+﻿13:26:28.850 open COM9 19200 8N1 RTS/CTS
+13:26:29.883 unsolicited after open: (none)
+13:26:29.913 SEND [card-id 05 7E/none] plain=DA 00 05 7E wire=D4 89 0D F7
+13:26:31.948   RECV raw=D4 09 0D F7 0F C1 49 FB 99
+13:26:31.963   RECV unswizzled=DA 01 05 7E 07 48 41 72 10
+13:26:31.965 framing that answered: none
+13:26:31.967 SEND [mainboard-version 05 7F/none] plain=DA 00 05 7F wire=D4 89 0D 77
+13:26:33.999   RECV raw=D4 09 0D 77 DB CD C5 4B 25 DF BB BF A7 B9 39 A7 39 BF 89
+13:26:34.011   RECV unswizzled=DA 01 05 7F 52 44 4C 43 2D 56 32 36 2E 30 31 2E 31 36 00
+13:26:34.015 SEND [machine-type 00 60/none] plain=DA 00 00 60 wire=D4 89 89 E9
+13:26:36.054   RECV raw=D4 09 89 E9 89 89 89 89 89
+13:26:36.064   RECV unswizzled=DA 01 00 60 00 00 00 00 00
+13:26:36.067 SEND [machine-status 04 00/none] plain=DA 00 04 00 wire=D4 89 8D 89
+13:26:38.103   RECV raw=D4 09 8D 89 89 C9 C9 89 89
+13:26:38.110   RECV unswizzled=DA 01 04 00 00 40 40 00 00
+13:26:38.240 closed
