@@ -13,6 +13,7 @@ import type { Bounds, Point } from '../model/types';
 import { fitBounds, panBy, toDocument, toScreen, zoomAt, type View } from '../model/view';
 import { HANDLE_SIZE_PX, renderScene, rotateHandleScreen } from './scene/render';
 import { useJobStore } from './jobStore';
+import { headDocumentPoint, useMachineStore } from './machineStore';
 import { nestPreview, useNestStore } from './nestStore';
 import { BED_BOUNDS, useAppStore } from './store';
 
@@ -59,6 +60,13 @@ export function Workspace() {
     const readOnly = (): boolean =>
       useJobStore.getState().preview || nestPreview(useNestStore.getState()) !== null;
 
+    /** Where the connected laser's head is, in document mm. */
+    const headPoint = (): Point | null => {
+      const machine = useMachineStore.getState();
+      if (machine.status !== 'connected' || !machine.sample) return null;
+      return headDocumentPoint(machine.sample, useJobStore.getState().origin, HL1060_BED);
+    };
+
     const draw = () => {
       frame = 0;
       const { doc, selection } = useAppStore.getState();
@@ -79,6 +87,7 @@ export function Workspace() {
             ? { segments: job.segments, colors: job.built.job.layers.map((layer) => layer.color), fraction: job.fraction }
             : null,
         nestPreview: nestPreview(useNestStore.getState()),
+        head: headPoint(),
       });
     };
     const requestDraw = () => {
@@ -344,7 +353,8 @@ export function Workspace() {
       if (
         state.preview !== previous.preview ||
         state.fraction !== previous.fraction ||
-        state.segments !== previous.segments
+        state.segments !== previous.segments ||
+        state.origin !== previous.origin
       ) {
         requestDraw();
       }
@@ -364,6 +374,10 @@ export function Workspace() {
       }
     });
 
+    const unsubscribeMachine = useMachineStore.subscribe((state, previous) => {
+      if (state.sample !== previous.sample || state.status !== previous.status) requestDraw();
+    });
+
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
@@ -380,6 +394,7 @@ export function Workspace() {
       unsubscribe();
       unsubscribeJob();
       unsubscribeNest();
+      unsubscribeMachine();
       if (frame !== 0) cancelAnimationFrame(frame);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
