@@ -358,3 +358,13 @@ test('warns about a part that fits no sheet', async ({ page }) => {
   await expect(page.getByTestId('nest-export')).toBeDisabled();
   await expect(page.getByTestId('shape-count')).toHaveText('2 shapes');
 });
+
+test('shows the machine panel with nothing connected', async ({ page }) => {
+  await expect(page.getByTestId('machine-chip')).toContainText('Laser not connected');
+  await page.getByTestId('tab-machine').click();
+  await expect(page.getByTestId('machine-panel')).toBeVisible();
+  await expect(page.getByTestId('machine-stop')).toBeDisabled();
+  await expect(page.getByTestId('machine-position')).toHaveCount(0);
+  await page.getByTestId('tab-cut').click();
+  await expect(page.getByTestId('export-rd')).toBeVisible();
+});

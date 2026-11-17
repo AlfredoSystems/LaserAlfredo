@@ -260,3 +260,11 @@ The probe never sends anything starting `D8`, `D9`, `88`, `89`, `A8`-`AB`, `A5`,
 - File to controller memory: `E8 02` transfer start, `E7 01 <name\0>` file name, `E8 03 <index>` select, `E8 00` delete, `D7` end of file.
 - Keep-alive `0xCE` and the `A5 50 xx` key packets are documented for the UDP command port 50207 only.
 - Replying 0 to a `DA 00 04` query is said to cause a communication error on 644XS/320/633X/654XG (S1). Some queries expect a particular answer; this only matters if we ever emulate the controller.
+
+### 9.5 What the app implements (milestone 3, step 1: connect and status)
+
+- `src/transport/webSerial.ts`: Web Serial link, chooser filtered to the FT245R (VID 0403, PID 6001), opened 19200 8N1 with hardware flow control. **Web Serial only exists on a secure page**: `http://localhost:5173` works, `http://192.168.x.x:5173` over the LAN does not (the panel says so). Options for LAN use later: serve over https, or the Node bridge.
+- `src/transport/ruidaConnection.ts`: scrambles with 0x88, runs one query at a time, matches each `DA 01` reply to its query, 300 ms timeout. `isAllowedLiveCommand` is the only gate to the link: it admits `DA 00 <hi> <lo>` get-queries and the stop command `D8 01`, nothing else. Unit tests prove the allowlist rejects start, moves, cuts, set-param, file transfer and power commands.
+- `src/transport/statusPoller.ts`: reads `04 21`, `04 31`, `04 00` every 200 ms. The UI shows machine-coordinate X/Y, the raw status word and a crosshair on the bed through `machineUmToJobPoint` with the Job panel's machine-zero setting. A mirrored marker means that setting is wrong, which is the cheapest test of assumption 6 in section 8.
+- Stop: `connection.stop()` writes `D8 01` immediately, skipping the query queue; the stream writer orders it right behind whatever byte is mid-write. **The command itself is unverified** (never sent to the machine). The next machine session should send it while a panel-started job runs and record the reaction and any reply byte.
+- Nothing in the app can move the head, fire or upload yet. Those arrive with their own allowlist entries only after the ACK question (U2) and the status bits (U5) are settled on the machine.

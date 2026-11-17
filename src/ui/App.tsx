@@ -4,6 +4,7 @@ import { HL1060_BED } from '../model/bed';
 import { boundsOfShapes } from '../model/selection';
 import { JobPanel } from './JobPanel';
 import { useJobStore } from './jobStore';
+import { MachineChip, MachinePanel } from './MachinePanel';
 import { LayersPanel } from './LayersPanel';
 import { NestingPanel } from './NestingPanel';
 import { useNestStore } from './nestStore';
@@ -131,41 +132,43 @@ function StatusBar() {
   );
 }
 
+type SidebarTab = 'cut' | 'nest' | 'machine';
+
+const TABS: readonly { readonly id: SidebarTab; readonly label: string }[] = [
+  { id: 'cut', label: 'Cut' },
+  { id: 'nest', label: 'Nest' },
+  { id: 'machine', label: 'Machine' },
+];
+
 function SidebarTabs() {
-  const nesting = useNestStore((state) => state.panelOpen);
-  const show = (nest: boolean) => {
+  const [tab, setTab] = useState<SidebarTab>('cut');
+  const show = (next: SidebarTab) => {
     // The job preview's controls live on the Cut tab, so it does not outlive it.
-    if (nest) useJobStore.getState().setPreview(false);
-    useNestStore.getState().setPanelOpen(nest);
+    if (next !== 'cut') useJobStore.getState().setPreview(false);
+    useNestStore.getState().setPanelOpen(next === 'nest');
+    setTab(next);
   };
 
   return (
     <>
       <div className="tabs" role="tablist" aria-label="Sidebar">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!nesting}
-          className={`tab ${nesting ? '' : 'tab-active'}`}
-          data-testid="tab-cut"
-          onClick={() => show(false)}
-        >
-          Cut
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={nesting}
-          className={`tab ${nesting ? 'tab-active' : ''}`}
-          data-testid="tab-nest"
-          onClick={() => show(true)}
-        >
-          Nest
-        </button>
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={`tab ${tab === id ? 'tab-active' : ''}`}
+            data-testid={`tab-${id}`}
+            onClick={() => show(id)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-      {nesting ? (
-        <NestingPanel />
-      ) : (
+      {tab === 'nest' && <NestingPanel />}
+      {tab === 'machine' && <MachinePanel />}
+      {tab === 'cut' && (
         <>
           <LayersPanel />
           <JobPanel />
@@ -203,6 +206,7 @@ export function App() {
         <span className="app-bed" data-testid="bed-size">
           Bed {HL1060_BED.widthMm} × {HL1060_BED.heightMm} mm
         </span>
+        <MachineChip />
         <Toolbar />
       </header>
       <div className="app-body">

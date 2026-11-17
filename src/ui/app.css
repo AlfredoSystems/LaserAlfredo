@@ -424,3 +424,39 @@ input[type='range'] {
 .status-error {
   color: var(--error);
 }
+
+.machine-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.machine-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #555b65;
+  flex: none;
+}
+
+.machine-dot-on {
+  background: #3fb950;
+  box-shadow: 0 0 6px #3fb950;
+}
+
+.machine-pos {
+  font-variant-numeric: tabular-nums;
+}
+
+button.danger {
+  background: #b62324;
+  border-color: #b62324;
+  color: #fff;
+  font-weight: 600;
+}
+
+button.danger:hover:not(:disabled) {
+  background: #d83a3b;
+}

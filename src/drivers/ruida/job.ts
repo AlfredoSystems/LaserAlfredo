@@ -61,7 +61,8 @@ const BED_EPSILON_MM = 1e-6;
 /** Opaque 10-byte element name found unchanged in every RDWorks file examined. */
 const ELEMENT_NAME = [0x05, 0x2a, 0x39, 0x1c, 0x41, 0x04, 0x6a, 0x15, 0x08, 0x20] as const;
 
-interface MachinePoint {
+/** A controller coordinate: micrometres from the machine's home corner. */
+export interface MachinePoint {
   readonly xUm: number;
   readonly yUm: number;
 }
@@ -96,6 +97,18 @@ export function jobPointToMachineUm(point: Point, bed: Bed, origin: RuidaOrigin)
   return {
     xUm: mmToMicrometres(fromRight ? bed.widthMm - point.x : point.x),
     yUm: mmToMicrometres(fromBottom ? bed.heightMm - point.y : point.y),
+  };
+}
+
+/** Inverse of `jobPointToMachineUm`: a reported head position back to job mm. */
+export function machineUmToJobPoint(point: MachinePoint, bed: Bed, origin: RuidaOrigin): Point {
+  const fromRight = origin === 'top-right' || origin === 'bottom-right';
+  const fromBottom = origin === 'bottom-left' || origin === 'bottom-right';
+  const xMm = point.xUm / 1000;
+  const yMm = point.yUm / 1000;
+  return {
+    x: fromRight ? bed.widthMm - xMm : xMm,
+    y: fromBottom ? bed.heightMm - yMm : yMm,
   };
 }
 

@@ -303,6 +303,30 @@ function drawNestPreview(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+const HEAD_COLOR = '#ff5c5c';
+const HEAD_RADIUS_PX = 7;
+const HEAD_ARM_PX = 14;
+
+/** Crosshair at the laser head's reported position, drawn in screen space on top of everything. */
+function drawHead(ctx: CanvasRenderingContext2D, view: View, dpr: number, head: Point | null): void {
+  if (!head) return;
+  const p = toScreen(view, head);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = HEAD_COLOR;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, HEAD_RADIUS_PX, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(p.x - HEAD_ARM_PX, p.y);
+  ctx.lineTo(p.x + HEAD_ARM_PX, p.y);
+  ctx.moveTo(p.x, p.y - HEAD_ARM_PX);
+  ctx.lineTo(p.x, p.y + HEAD_ARM_PX);
+  ctx.stroke();
+}
+
 export interface RenderInput {
   readonly doc: LaserDocument;
   readonly selection: ReadonlySet<string>;
@@ -319,6 +343,8 @@ export interface RenderInput {
   readonly jobPreview: JobPreview | null;
   /** When set (and there is no job preview), the nested sheet is drawn over the faded shapes. */
   readonly nestPreview: NestPreviewInput | null;
+  /** Live laser head position in document mm, when a machine is connected. */
+  readonly head: Point | null;
 }
 
 export function renderScene(ctx: CanvasRenderingContext2D, input: RenderInput): void {
@@ -329,6 +355,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, input: RenderInput): 
   drawBed(ctx, view, input.bed);
   if (input.jobPreview) {
     drawPreview(ctx, view, dpr, input.jobPreview);
+    drawHead(ctx, view, dpr, input.head);
     return;
   }
 
@@ -336,6 +363,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, input: RenderInput): 
   const paths = layerPaths(doc.shapes, selection);
   if (input.nestPreview) {
     drawNestPreview(ctx, input, input.nestPreview, paths);
+    drawHead(ctx, view, dpr, input.head);
     return;
   }
   const enabled = new Map(doc.layers.map((layer) => [layer.color, layer]));
@@ -426,4 +454,5 @@ export function renderScene(ctx: CanvasRenderingContext2D, input: RenderInput): 
     ctx.strokeRect(a.x + 0.5, a.y + 0.5, b.x - a.x, b.y - a.y);
     ctx.setLineDash([]);
   }
+  drawHead(ctx, view, dpr, input.head);
 }
