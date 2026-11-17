@@ -197,6 +197,66 @@ Do these in order. Stop at the first surprise and compare with section 4.
 7. **First burn.** Scrap sheet, lid closed, extraction and air on, `maxPowerCapPct` at 10–15 %, slow speed. Check size with callipers (50.0 × 30.0 mm), that the shape closes, and that corners are not overburnt (min power).
 8. Only then raise the cap. Record what was learned here and move rows out of this table.
 
-## 9. USB link (for milestone 3, not used by this driver)
+## 9. USB link (milestone 3)
 
-Leads only, nothing verified: S1/S2 say the controller's USB port is an FT245R presenting a serial port at 19200 baud, 8N1, hardware flow control, carrying the same scrambled commands as the files. The 2-byte checksum and per-packet ACK are described for UDP only.
+### 9.1 Confirmed on our machine (2026-11-14, Windows 10 laptop, laser plugged in)
+
+| Fact | Value | How seen |
+|------|-------|----------|
+| Controller | **RDC6445S(EC)**, not the 6442 assumed earlier. Firmware string `RDLC-V26.01.16`. | Panel info screen; query `05 7F` below |
+| Magic byte | **0x88 confirmed**: queries scrambled with 0x88 are answered, and replies unscramble with 0x88 to well-formed `DA 01 …` messages. | Probe 13:26 |
+| USB framing | **No checksum, no length, no ACK byte.** Plain scrambled command bytes go out; the reply comes back as plain scrambled bytes with nothing in front. The UDP 2-byte checksum is *not* used on USB (U1 answered). | Probe 13:26, first attempt without checksum answered |
+| Query reply | `DA 01 <hi> <lo>` + value. Numeric values are one 5-byte int_35 (9 bytes total, **no duplicate copy**, unlike S1's 14-byte form). String values are null-terminated ASCII. | Probe 13:26 |
+| `DA 00 05 7E` Card ID | `DA 01 05 7E 07 48 41 72 10` = int_35 `0x79107910` (not the `0x65006500` S1 reports for other cards) | Probe |
+| `DA 00 05 7F` Mainboard version | `DA 01 05 7F "RDLC-V26.01.16" 00` | Probe |
+| `DA 00 00 60` Machine type | `DA 01 00 60 00 00 00 00 00` (0) | Probe |
+| `DA 00 04 00` Machine status | `DA 01 04 00 00 40 40 00 00` = `0x08100000`, head idle, lid state unknown | Probe |
+| Unsolicited traffic | None in the first second after opening the port | Probe |
+| **Current X position** | `DA 00 04 21` → int_35 in **µm**. Rose 112632 → 206203 (+93.571 mm) after a panel jog of about +100 mm X. (S1 calls `04 21` "axis preferred position 1"; on this controller it tracks the head.) | Scan diff 13:28 vs 13:40 |
+| **Current Y position** | `DA 00 04 31` → int_35 in **µm**. Rose 51401 → 101314 (+49.913 mm) after a jog of about +50 mm Y. | Scan diff |
+| Other axes | `04 23` = 24378 and `04 33` = 4110 did not change with the XY jog; candidates for Z/U or offsets. `04 41` = 3 000 000, `04 51` = 10 000 001. | Scan |
+| Reply latency | 0 to 43 ms, median about 21 ms, one query at a time. A full 1536-address sweep takes about 40 s. Polling X/Y and status at 5 to 10 Hz is realistic. | Scan |
+| Unknown addresses | **Every** address `00 00` … `0B 7F` answers. Unknown ones return the sentinel int_35 `0x0F 11 64 00 00` = `0xF2390000` (1154 of 1536 addresses). Do not treat silence as "unknown"; treat this value as it. | Scan |
+| Counters | `04 01` grew 626130 → 626370 (+240) over 4 minutes: total power-on time in **seconds** (S1 "Total Open Time"). `0B 15` grew +960 in the same 4 minutes: a 0.25 s tick. | Scan diff |
+| Lid switch | `04 00` status stayed `0x08000000` with the lid open and closed. Either the door-protect input is not wired or it does not show in this word. Do not rely on status for the lid. | Scan diff |
+| Scratch region | `06 40` … `06 59` held pseudo-random values at 13:28 and read 0 at 13:40 (one cell 243530). Looks like a transient buffer; ignore. | Scan diff |
+| Axis limits seen | `00 23` = 500 000 and `00 33` = 400 000 (µm/s): X and Y max speed 500 / 400 mm/s, the same numbers LightBurn's simulator holds for this machine. `00 25` = 10 000 000 and `00 35` = 4 000 000: likely X/Y acceleration in µm/s². Not yet matched against the panel. | Scan |
+| USB chip | **FTDI FT245R USB FIFO**, VID `0403` PID `6001`, serial `AQ0152N4` | `DEVPKEY_Device_BusReportedDeviceDesc` of the USB device |
+| Windows driver | FTDI VCP 2.12.36.20 (`ftdibus.inf` + `ftdiport.inf`), **COM9** on this laptop (the number is per PC) | `Get-PnpDevice`, registry `FTDIBUS\VID_0403+PID_6001+AQ0152N4A\0000` |
+| Driver latency timer | 16 ms (FTDI default) | registry `Device Parameters\LatencyTimer` |
+| LightBurn device | `Type: "CDM"` (FTDI's "Combined Driver Model", i.e. this VCP driver), profile `Ruida`, no port stored (LightBurn picks the port itself) | `%LOCALAPPDATA%\LightBurn\prefs.ini` |
+| USB speed | USB 1.1 full speed (S1, S2) | not measured |
+
+An FT245R is a **parallel FIFO**, not a UART: the controller's CPU reads and writes bytes through the FIFO directly. Baud rate, parity and stop bits set on the virtual COM port never reach the controller and cannot be wrong. The "19200 8N1" in S1/S2 is only what RDWorks happens to set. Hardware flow control is real: the FT245R's TXE/RXF lines throttle the FIFO and the VCP driver exposes that as RTS/CTS. Open the port with RTS/CTS on; if writes block, retry with handshake off.
+
+Chrome 157 is installed and Web Serial can open FTDI VCP ports directly, so the Node bridge may be unnecessary. Decide after the probe below.
+
+### 9.2 Still unknown, in the order the probe answers them
+
+| # | Question | Why it matters |
+|---|----------|----------------|
+| ~~U1~~ | Answered: no checksum on USB (9.1). | |
+| U2 | Queries are answered directly with no `0xCC`. Still open: whether **non-query commands** (moves, process control, file upload) get a `0xCC`/`0xCD` byte back on USB, and whether the PC must pace on it. | Flow control for job streaming, and the rule that stop must not wait behind queued packets. |
+| ~~U3~~ | Answered: replies are scrambled with 0x88 (9.1). | |
+| ~~U4~~ | Answered: `DA 01 <hi> <lo>` + one int_35 or a C string (9.1). | |
+| ~~U5~~ | Answered for position: X = `04 21`, Y = `04 31`, µm (9.1). Still open: which bits of `04 00` mean running / paused / moving (S1: 0x10 = moving). Needs a scan while a job runs from the panel. | Status display. |
+| U6 | Whether the panel-key packets (`A5 50 xx`, UDP port 50207 only in S1) exist on USB, or whether jog must use `D9 00/01 <opt> <abscoord>` single-axis moves and `D8 00/01/02/03` start/stop/pause/resume. | Jog, frame, stop. |
+
+### 9.3 Probe (read-only: nothing moves, nothing fires). Run 2026-11-14 13:26 to 13:40; results in 9.1
+
+Scripts: `ruida-usb-probe.ps1` (four queries) and `ruida-usb-scan.ps1` (sweep of `DA 00 00 00` … `DA 00 0B 7F`, one query at a time, 250 ms timeout) in the session scratchpad, kept out of the repo because they do machine I/O outside `src/transport/`. PowerShell `System.IO.Ports.SerialPort`, no dependencies. Preconditions: LightBurn closed (it holds the port), laser powered, tube disabled anyway. The sweep was run twice, before and after a panel jog, and the two logs were diffed to find the position addresses.
+
+1. Open COM9, 19200 8N1, RTS/CTS. Read for 1 s and log anything unsolicited.
+2. Send the Card ID query `DA 00 05 7E` scrambled with 0x88, **no checksum**. Log the raw reply and its unscrambled form over 2 s.
+3. If silent: the same query with the 2-byte checksum prefix, first summed over the plain bytes, then over the scrambled bytes. Log which one answers.
+4. With the framing that answered: query `05 7F` (mainboard version), `00 60` (machine type), `04 00` (status).
+5. Write every byte into 9.1 and move rows out of 9.2. Only then does any code in `src/transport/` get written.
+
+The probe never sends anything starting `D8`, `D9`, `88`, `89`, `A8`-`AB`, `A5`, `E8`, `C6`, `C9`, `CA` or `D7`.
+
+### 9.4 Live-control command leads (S1, unverified)
+
+- Process: `D8 00` start, `D8 01` stop, `D8 02` pause, `D8 03` resume. Home XY: `D9 10 <opt>`. Single-axis absolute move: `D9 00 <opt> <abscoord>` (X), `D9 01` (Y); options `0` move with origin, `2` plain move, `1`/`3` with the red light on.
+- File to controller memory: `E8 02` transfer start, `E7 01 <name\0>` file name, `E8 03 <index>` select, `E8 00` delete, `D7` end of file.
+- Keep-alive `0xCE` and the `A5 50 xx` key packets are documented for the UDP command port 50207 only.
+- Replying 0 to a `DA 00 04` query is said to cause a communication error on 644XS/320/633X/654XG (S1). Some queries expect a particular answer; this only matters if we ever emulate the controller.

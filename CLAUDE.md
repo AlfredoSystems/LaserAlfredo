@@ -6,8 +6,8 @@ Browser-based laser control software for a HL1060 CO2 laser (1000 × 600 mm bed)
 **Stage:** greenfield. Build in the milestone order under Roadmap. Don't build ahead.
 
 ## Hardware assumptions (verify before writing driver code)
-- Controller: **Ruida** (assumed; most 1060s ship with an RDC644x/6445). Confirmed from the controller panel: **RDC6442 (G or S)**.
-- Connection: **USB** (confirmed). Not Ethernet, so nothing in this project uses UDP. The controller is expected to appear on the PC as a virtual COM port (serial over USB).
+- Controller: **Ruida RDC6445S(EC)**, firmware `RDLC-V26.01.16` (read from the panel and over USB on 2026-11-14). Magic byte 0x88 confirmed against the live controller.
+- Connection: **USB** (confirmed). Not Ethernet, so nothing in this project uses UDP. The controller's USB port is an FTDI FT245R FIFO; with the FTDI VCP driver it appears as a COM port (COM9 on the laptop). Baud and parity are irrelevant to a FIFO. Scrambled command bytes go straight over the port with no checksum, length or ACK framing; details in `docs/ruida-protocol.md` section 9.
 - Fallback: export a `.rd` file and run it from a USB stick or the controller's file upload. This needs no live connection and should be supported from day one.
 - Ruida protocol: commands are byte-scrambled (swizzle with the model's magic byte, 0x88 on 644x). Treat open-source Ruida implementations (e.g. MeerK40t's Ruida driver) as references only. Don't copy GPL code into this repo.
 - **Unverified for USB:** the 2-byte packet checksum and the per-packet ACK (0xC6) are documented for the UDP link. Whether the USB serial link uses the same framing, plus its baud rate and flow control, must be confirmed with a dry-run experiment in milestone 3 before any live-control code is written.
