@@ -365,6 +365,11 @@ test('shows the machine panel with nothing connected', async ({ page }) => {
   await expect(page.getByTestId('machine-panel')).toBeVisible();
   await expect(page.getByTestId('machine-stop')).toBeDisabled();
   await expect(page.getByTestId('machine-position')).toHaveCount(0);
+  for (const id of ['jog-up', 'jog-down', 'jog-left', 'jog-right', 'machine-frame']) {
+    await expect(page.getByTestId(id)).toBeDisabled();
+  }
+  await page.getByTestId('jog-step').selectOption('1');
+  await expect(page.getByTestId('jog-step-label')).toHaveText('1 mm');
   await page.getByTestId('tab-cut').click();
   await expect(page.getByTestId('export-rd')).toBeVisible();
 });
