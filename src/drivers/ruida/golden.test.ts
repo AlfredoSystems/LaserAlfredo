@@ -31,6 +31,8 @@ const CASES: readonly { name: string; job: Job; options: RuidaOptions }[] = [
     job: RECTANGLE_JOB,
     options: { ...TEST_OPTIONS, origin: 'top-right', maxPowerCapPct: 25 },
   },
+  // Dry run: the two-layer job with every cut as a move and every power at 0 %.
+  { name: 'two-layers-two-passes-dry-run', job: TWO_LAYER_JOB, options: { ...TEST_OPTIONS, dryRun: true } },
 ];
 
 describe('Ruida golden files', () => {
