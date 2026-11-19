@@ -120,6 +120,10 @@ Trailer: `EB` (array end), `E7 00` (block end), `DA 01 06 20 <v> <v>`, `D7` (end
 
 Also: `<v>` in `DA 01 06 20` is written as the total cut length in whole millimetres (rounded down, all passes). In S1's two examples the value equals exactly that (327 and 690). In the S3 files it is close to, but not the same as, any length I could compute (e.g. 330 for a file with 304.5 mm of cuts and 21.3 mm of travel). The true definition is unknown.
 
+### 4.5a Dry-run files
+
+With `dryRun: true` the encoder writes the same file with two changes: every `A8` cut becomes an `88` laser-off move, and every power value (layer table and layer body, all four lasers) is 0 %. Speeds, layer order, passes and coordinates are untouched, so the head traces exactly the path a real job would cut. The app adds `-dry` to the file name. Use it as the first thing ever run from one of our files, before `.rd` output has been proven on the machine. Golden file: `two-layers-two-passes-dry-run`.
+
 ### 4.6 Things the driver never writes
 
 Relative moves/cuts, raster/engrave modes, arrays, feed, Z/U axes, any other `DA` parameter write, filename (`E7 01`), travel speed. **`travelSpeedMmS` is accepted and validated but not written**: none of the sources shows a file command for it; the controller uses its own "idle speed" setting (S1 default table: 200 mm/s).

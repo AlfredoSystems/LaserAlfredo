@@ -18,6 +18,8 @@ export interface RdExportOptions {
   readonly maxPowerCapPct: number;
   /** Which bed corner the controller treats as machine zero. */
   readonly origin: RuidaOrigin;
+  /** Write cuts as laser-off moves at 0 % power. */
+  readonly dryRun?: boolean;
 }
 
 const api = {
@@ -34,6 +36,7 @@ const api = {
       bed: options.bed,
       maxPowerCapPct: options.maxPowerCapPct,
       origin: options.origin,
+      dryRun: options.dryRun === true,
     });
   },
 };

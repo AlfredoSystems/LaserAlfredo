@@ -35,6 +35,12 @@ export interface RuidaOptions {
   readonly travelSpeedMmS?: number;
   /** Defaults to `top-left`. Must match the machine, see docs/ruida-protocol.md. */
   readonly origin?: RuidaOrigin;
+  /**
+   * Dry run: every cut is written as a laser-off move (`88` instead of `A8`)
+   * and every power value as 0 %, so the head traces the whole job with the
+   * tube never asked to fire. Speeds, order and geometry are unchanged.
+   */
+  readonly dryRun?: boolean;
 }
 
 /** The job was refused. Nothing is ever clipped or silently repaired. */
@@ -269,7 +275,9 @@ export function buildRuidaCommands(job: Job, options: RuidaOptions): Uint8Array 
   if (!Number.isFinite(options.maxPowerCapPct)) {
     throw new RuidaJobError(`The power cap must be a finite number, got ${options.maxPowerCapPct}.`);
   }
-  const capPct = clampPct(options.maxPowerCapPct);
+  const dryRun = options.dryRun === true;
+  // A dry run caps every power at 0 % on top of writing moves instead of cuts.
+  const capPct = dryRun ? 0 : clampPct(options.maxPowerCapPct);
   if (options.travelSpeedMmS !== undefined) checkSpeed(options.travelSpeedMmS, 'Travel speed');
 
   // Layers without paths have nothing to cut and are left out of the file.
@@ -382,7 +390,7 @@ export function buildRuidaCommands(job: Job, options: RuidaOptions): Uint8Array 
     w.command(0xca, 0x10, 0x00);
     for (let pass = 0; pass < layer.passes; pass++) {
       for (const path of layer.paths) {
-        path.forEach((p, i) => w.command(i === 0 ? 0x88 : 0xa8, xy(p.xUm, p.yUm)));
+        path.forEach((p, i) => w.command(i === 0 || dryRun ? 0x88 : 0xa8, xy(p.xUm, p.yUm)));
       }
     }
   });

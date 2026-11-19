@@ -39,10 +39,11 @@ export interface ExportedFile {
  */
 async function sendRd(built: BuiltJob, fileName: string): Promise<ExportedFile> {
   if (built.problem) throw new Error(built.problem);
-  const { maxPowerCapPct, origin } = useJobStore.getState();
-  const bytes = await jobWorker().encodeRd(built.job, { bed: HL1060_BED, maxPowerCapPct, origin });
-  await fileExport.send({ fileName, bytes });
-  return { fileName, byteLength: bytes.length };
+  const { maxPowerCapPct, origin, dryRun } = useJobStore.getState();
+  const bytes = await jobWorker().encodeRd(built.job, { bed: HL1060_BED, maxPowerCapPct, origin, dryRun });
+  const sentName = dryRun ? safeFileName(`${fileName.replace(/\.rd$/i, '')}-dry`, 'rd') : fileName;
+  await fileExport.send({ fileName: sentName, bytes });
+  return { fileName: sentName, byteLength: bytes.length };
 }
 
 /** Builds the job for a document other than the one on screen and exports it as an .rd file. */
@@ -64,6 +65,8 @@ export interface JobState {
   readonly fileName: string;
   /** Bed corner the controller homes to (machine zero). */
   readonly origin: RuidaOrigin;
+  /** Export cuts as laser-off moves at 0 % power, for tracing a job without firing. */
+  readonly dryRun: boolean;
   readonly exporting: boolean;
 
   setPreview(on: boolean): void;
@@ -71,6 +74,7 @@ export interface JobState {
   setMaxPowerCap(pct: number): void;
   setFileName(name: string): void;
   setOrigin(origin: RuidaOrigin): void;
+  setDryRun(on: boolean): void;
   exportRd(): Promise<void>;
 }
 
@@ -124,6 +128,7 @@ export const useJobStore = create<JobState>((set, get) => {
     maxPowerCapPct: 100,
     fileName: 'job',
     origin: 'top-left',
+    dryRun: false,
     exporting: false,
 
     setPreview(on) {
@@ -140,6 +145,9 @@ export const useJobStore = create<JobState>((set, get) => {
     },
     setOrigin(origin) {
       set({ origin });
+    },
+    setDryRun(on) {
+      set({ dryRun: on });
     },
 
     async exportRd() {

@@ -27,7 +27,9 @@ export function JobPanel() {
   const fileName = useJobStore((state) => state.fileName);
   const exporting = useJobStore((state) => state.exporting);
   const origin = useJobStore((state) => state.origin);
-  const { setPreview, setFraction, setMaxPowerCap, setFileName, setOrigin, exportRd } = useJobStore.getState();
+  const dryRun = useJobStore((state) => state.dryRun);
+  const { setPreview, setFraction, setMaxPowerCap, setFileName, setOrigin, setDryRun, exportRd } =
+    useJobStore.getState();
 
   const estimate = built?.estimate;
   const hasCuts = (estimate?.pathCount ?? 0) > 0;
@@ -124,8 +126,16 @@ export function JobPanel() {
           <option value="bottom-right">Front right</option>
         </select>
       </label>
+      <label
+        className="check"
+        title="Every cut becomes a laser-off move at 0 % power. The head traces the whole job, nothing fires. The file name gets a -dry suffix."
+      >
+        <input type="checkbox" checked={dryRun} data-testid="dry-run" onChange={(event) => setDryRun(event.target.checked)} />
+        Dry run (laser off)
+      </label>
       <p className="panel-warning">
-        The .rd output has not been tested on a machine yet. Follow the first-run checks in docs/ruida-protocol.md.
+        The .rd output has not been run on the machine yet. Start with a dry-run file, then follow the first-run checks in
+        docs/ruida-protocol.md.
       </p>
       <button
         type="button"
@@ -135,7 +145,7 @@ export function JobPanel() {
         title="Save a Ruida .rd file to copy to a USB stick"
         onClick={() => void exportRd()}
       >
-        {exporting ? 'Exporting…' : 'Export .rd'}
+        {exporting ? 'Exporting…' : dryRun ? 'Export dry-run .rd' : 'Export .rd'}
       </button>
     </section>
   );
