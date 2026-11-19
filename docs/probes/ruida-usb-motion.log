@@ -91,3 +91,26 @@
 17:31:38.844 [m3] params 02 31 (manual fast)=200000 02 32 (manual slow)=50000 00 05=150000 00 0C=80000
 17:31:38.847 [m3] end X=460492 Y=51401
 17:31:38.965 [m3] closed
+17:52:14.587 [pause] start: X=153164 status=0x08000000
+17:52:14.733 [pause] SEND C9 02 speed 20 mm/s plain=C9 02 00 00 01 1C 20 -> recv(50 ms)=(none)
+17:52:14.745 [pause] SEND D9 rel X+100mm at 20 mm/s (5 s) plain=D9 00 02 00 00 06 0D 20 -> recv(0 ms)=(none)
+17:52:16.010 [pause] 1.2 s in: X=176963 status=0x0D028000
+17:52:16.316 [pause] SEND PAUSE D8 02 plain=D8 02 -> recv(300 ms)=(none)
+17:52:17.085 [pause] 0.7 s after pause: X=198228 status=0x0D028000
+17:52:18.157 [pause] 1.7 s after pause: X=219098 status=0x0D028000
+17:52:18.479 [pause] SEND RESUME D8 03 plain=D8 03 -> recv(300 ms)=(none)
+17:52:19.278 [pause] 0.7 s after resume: X=241148 status=0x0D028000
+17:52:20.857 [pause] settled: X=253166 status=0x08000000
+17:52:20.865 [pause] travelled 100002 of 100000 um
+17:52:20.876 [pause] SEND D9 rel X-100mm back plain=D9 00 02 7F 7F 79 72 5E -> recv(0 ms)=(none)
+17:52:22.136 [pause] 1.2 s into return: X=229366 status=0x0D028000
+17:52:22.443 [pause] SEND PAUSE D8 02 plain=D8 02 -> recv(300 ms)=(none)
+17:52:23.334 [pause] 0.8 s after pause: X=205739 status=0x0D028000
+17:52:23.658 [pause] SEND STOP D8 01 plain=D8 01 -> recv(300 ms)=(none)
+17:52:24.525 [pause] 0.8 s after stop: X=203405 status=0x08100000
+17:52:24.849 [pause] SEND RESUME D8 03 (after stop: expect nothing) plain=D8 03 -> recv(300 ms)=(none)
+17:52:26.439 [pause] 1.5 s after resume: X=203405 status=0x08000000
+17:52:27.387 [pause] SEND C9 02 speed 100 mm/s plain=C9 02 00 00 06 0D 20 -> recv(50 ms)=(none)
+17:52:27.400 [pause] SEND D9 abs X back to start plain=D9 00 00 00 00 09 2C 4C -> recv(0 ms)=(none)
+17:52:28.900 [pause] end: X=153164 status=0x08000000
+17:52:29.019 [pause] closed

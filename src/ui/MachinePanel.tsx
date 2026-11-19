@@ -1,6 +1,6 @@
 import type { RuidaOrigin } from '../drivers/ruida/job';
 import { useJobStore } from './jobStore';
-import { useMachineStore } from './machineStore';
+import { JOG_SPEEDS_MM_S, JOG_STEPS_MM, useMachineStore } from './machineStore';
 
 const ORIGIN_LABELS: Record<RuidaOrigin, string> = {
   'top-left': 'rear left',
@@ -28,7 +28,7 @@ function StopButton({ compact = false }: { compact?: boolean }) {
       className="danger"
       disabled={status !== 'connected'}
       data-testid={compact ? 'machine-stop-header' : 'machine-stop'}
-      title="Sends the Ruida stop command (D8 01) ahead of anything queued. Not yet verified on the machine; keep a hand on the panel's Stop too."
+      title="Stops the head within about a second and cancels a jog or frame in progress (Ruida D8 01, verified on the machine)."
       onClick={() => void stop()}
     >
       Stop
@@ -40,21 +40,92 @@ function StopButton({ compact = false }: { compact?: boolean }) {
 export function MachineChip() {
   const status = useMachineStore((state) => state.status);
   const sample = useMachineStore((state) => state.sample);
+  const motion = useMachineStore((state) => state.motion);
   const connected = status === 'connected';
+  const text = connected
+    ? sample
+      ? `Laser X ${sample.xMm.toFixed(2)}  Y ${sample.yMm.toFixed(2)} mm${motion === 'idle' ? '' : ` · ${motion}`}`
+      : 'Laser connected'
+    : status === 'connecting'
+      ? 'Laser connecting…'
+      : 'Laser not connected';
   return (
     <span className="machine-chip" data-testid="machine-chip">
       <span className={`machine-dot ${connected ? 'machine-dot-on' : ''}`} aria-hidden="true" />
-      <span className="machine-pos">
-        {connected
-          ? sample
-            ? `Laser X ${sample.xMm.toFixed(2)}  Y ${sample.yMm.toFixed(2)} mm`
-            : 'Laser connected'
-          : status === 'connecting'
-            ? 'Laser connecting…'
-            : 'Laser not connected'}
-      </span>
+      <span className="machine-pos">{text}</span>
       {connected && <StopButton compact />}
     </span>
+  );
+}
+
+function JogPad() {
+  const status = useMachineStore((state) => state.status);
+  const motion = useMachineStore((state) => state.motion);
+  const sample = useMachineStore((state) => state.sample);
+  const step = useMachineStore((state) => state.jogStepMm);
+  const speed = useMachineStore((state) => state.jogSpeedMmS);
+  const { jog, setJogStep, setJogSpeed } = useMachineStore.getState();
+  const disabled = status !== 'connected' || motion !== 'idle' || sample === null;
+  const button = (label: string, dx: number, dy: number, testId: string, title: string) => (
+    <button
+      type="button"
+      className="jog-button"
+      disabled={disabled}
+      data-testid={testId}
+      title={`${title} by ${step} mm (laser off)`}
+      onClick={() => void jog(dx, dy)}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <>
+      <div className="jog-pad" role="group" aria-label="Jog">
+        <span />
+        {button('▲', 0, -step, 'jog-up', 'Move the head towards the rear')}
+        <span />
+        {button('◀', -step, 0, 'jog-left', 'Move the head left')}
+        <span className="jog-step" data-testid="jog-step-label">
+          {step} mm
+        </span>
+        {button('▶', step, 0, 'jog-right', 'Move the head right')}
+        <span />
+        {button('▼', 0, step, 'jog-down', 'Move the head towards the front')}
+        <span />
+      </div>
+      <div className="field-grid">
+        <label className="field" title="Distance of one jog">
+          <span className="field-label">Step</span>
+          <select
+            className="field-select"
+            value={step}
+            data-testid="jog-step"
+            onChange={(event) => setJogStep(Number(event.target.value))}
+          >
+            {JOG_STEPS_MM.map((mm) => (
+              <option key={mm} value={mm}>
+                {mm} mm
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field" title="Speed of jogs. Framing always runs at 100 mm/s.">
+          <span className="field-label">Speed</span>
+          <select
+            className="field-select"
+            value={speed}
+            data-testid="jog-speed"
+            onChange={(event) => setJogSpeed(Number(event.target.value))}
+          >
+            {JOG_SPEEDS_MM_S.map((mmS) => (
+              <option key={mmS} value={mmS}>
+                {mmS} mm/s
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    </>
   );
 }
 
@@ -66,8 +137,12 @@ export function MachinePanel() {
   const sample = useMachineStore((state) => state.sample);
   const error = useMachineStore((state) => state.error);
   const stopSentAt = useMachineStore((state) => state.stopSentAt);
+  const motion = useMachineStore((state) => state.motion);
   const origin = useJobStore((state) => state.origin);
-  const { connect, disconnect } = useMachineStore.getState();
+  const built = useJobStore((state) => state.built);
+  const { connect, disconnect, frame } = useMachineStore.getState();
+  const connected = status === 'connected';
+  const canFrame = connected && motion === 'idle' && sample !== null && built?.job.bounds != null && built.problem === null;
 
   return (
     <section className="panel" aria-label="Machine" data-testid="machine-panel">
@@ -76,7 +151,7 @@ export function MachinePanel() {
       </h2>
       {unavailableReason && <p className="panel-warning">{unavailableReason}</p>}
       <div className="row">
-        {status === 'connected' ? (
+        {connected ? (
           <button type="button" data-testid="machine-disconnect" onClick={() => void disconnect()}>
             Disconnect
           </button>
@@ -107,20 +182,32 @@ export function MachinePanel() {
           <dd>{hex32(info.cardId)}</dd>
         </dl>
       )}
-      {status === 'connected' && (
+      {connected && (
         <dl className="stats stats-pairs machine-pos" data-testid="machine-position">
           <dt>X</dt>
           <dd>{sample ? `${sample.xMm.toFixed(3)} mm` : '…'}</dd>
           <dt>Y</dt>
           <dd>{sample ? `${sample.yMm.toFixed(3)} mm` : '…'}</dd>
           <dt>Status</dt>
-          <dd title="Raw status word; its bits are not decoded yet">{sample ? hex32(sample.statusRaw) : '…'}</dd>
+          <dd title="Raw status word: 0x08000000 idle, 0x0D028000 moving, 0x08100000 stopped by command">
+            {sample ? hex32(sample.statusRaw) : '…'}
+          </dd>
         </dl>
       )}
-      {status === 'connected' && (
+      <JogPad />
+      <button
+        type="button"
+        disabled={!canFrame}
+        data-testid="machine-frame"
+        title="Traces the job's bounding box at 100 mm/s with the laser off, then returns the head. Refused if the box leaves the bed."
+        onClick={() => void frame()}
+      >
+        {motion === 'framing' ? 'Framing… (Stop to abort)' : 'Frame job'}
+      </button>
+      {connected && (
         <p className="panel-warning">
-          X and Y are machine coordinates. The marker on the bed assumes machine zero is at the {ORIGIN_LABELS[origin]}{' '}
-          corner (set in the Job panel). If the marker is mirrored, change that setting.
+          X and Y are machine coordinates. Jog directions and the bed marker assume machine zero is at the{' '}
+          {ORIGIN_LABELS[origin]} corner (set in the Job panel). If the marker or a jog is mirrored, change that setting.
         </p>
       )}
       {stopSentAt !== null && (

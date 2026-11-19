@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { encodeStop } from '../drivers/ruida/control';
+import { encodeMoveAbsolute, encodeMoveRelative, encodeSpeed, encodeStop } from '../drivers/ruida/control';
 import { encodeQuery, RUIDA_PARAMS, type RuidaParam } from '../drivers/ruida/query';
 import { RUIDA_MAGIC_644X, swizzle, unswizzle } from '../drivers/ruida/swizzle';
 import { FakeSerialLink } from './fakeSerialLink';
@@ -34,17 +34,27 @@ function controller(values: Partial<Record<keyof typeof RUIDA_PARAMS, number>>) 
 }
 
 describe('isAllowedLiveCommand', () => {
-  it('admits get-queries and the stop command only', () => {
+  it('admits get-queries, laser-off moves, speed and stop only', () => {
     expect(isAllowedLiveCommand(encodeQuery(RUIDA_PARAMS.positionX))).toBe(true);
     expect(isAllowedLiveCommand(encodeStop())).toBe(true);
+    expect(isAllowedLiveCommand(encodeMoveRelative('x', -20))).toBe(true);
+    expect(isAllowedLiveCommand(encodeMoveAbsolute('y', 51.401))).toBe(true);
+    expect(isAllowedLiveCommand(encodeSpeed(100))).toBe(true);
     for (const forbidden of [
       [0xd8, 0x00], // start
-      [0xd9, 0x00, 0x02, 0, 0, 0, 0, 0], // move X
-      [0x88, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // move abs
+      [0xd8, 0x02], // pause
+      [0xd8, 0x03], // resume
+      [0xd9, 0x00, 0x03, 0, 0, 0, 0, 0], // move with red pointer
+      [0xd9, 0x02, 0x02, 0, 0, 0, 0, 0], // Z axis
+      [0xd9, 0x10, 0x00], // home
+      [0x88, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // file-style move abs
+      [0x89, 0, 0, 0, 0], // file-style move rel
       [0xa8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // cut
       [0xda, 0x01, 0x04, 0x21, 0, 0, 0, 0, 0], // set param
       [0xe8, 0x02], // file transfer
       [0xc6, 0x02, 0x3f, 0x7f], // power
+      [0xc9, 0x04, 0, 0, 0, 0, 0, 0], // layer speed
+      [0xca, 0x01, 0x13], // air assist
     ]) {
       expect(isAllowedLiveCommand(new Uint8Array(forbidden))).toBe(false);
     }
@@ -140,6 +150,41 @@ describe('RuidaConnection', () => {
     expect(reasons).toEqual(['Unplugged']);
     expect(connection.isOpen).toBe(false);
     await expect(connection.query(RUIDA_PARAMS.positionX)).rejects.toBeInstanceOf(RuidaLinkError);
+  });
+
+  it('writes speed and moves immediately, scrambled, in order', async () => {
+    await connection.setSpeed(100);
+    await connection.moveRelative('x', 20);
+    await connection.moveAbsolute('y', 51.401);
+    expect(link.writes.map((w) => plainOf(w))).toEqual([
+      [0xc9, 0x02, 0x00, 0x00, 0x06, 0x0d, 0x20],
+      [0xd9, 0x00, 0x02, 0x00, 0x00, 0x01, 0x1c, 0x20],
+      [0xd9, 0x01, 0x00, 0x00, 0x00, 0x03, 0x11, 0x49],
+    ]);
+  });
+
+  it('waitUntilIdle returns once motion has been seen and ended', async () => {
+    const states = [0x08000000, 0x0d028000, 0x0d028000, 0x08000000, 0x08000000];
+    let i = 0;
+    link.respondWith((written) => {
+      const status = states[Math.min(i++, states.length - 1)] ?? 0;
+      return controller({ machineStatus: status })(written);
+    });
+    const status = await connection.waitUntilIdle(5000, 1);
+    expect(status).toBe(0x08000000);
+    expect(i).toBe(4);
+  });
+
+  it('waitUntilIdle gives up after the grace period when nothing ever moves', async () => {
+    link.respondWith(controller({ machineStatus: 0x08000000 }));
+    const t0 = Date.now();
+    await connection.waitUntilIdle(5000, 20);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(350);
+  });
+
+  it('waitUntilIdle times out while the head keeps moving', async () => {
+    link.respondWith(controller({ machineStatus: 0x0d028000 }));
+    await expect(connection.waitUntilIdle(80, 10)).rejects.toBeInstanceOf(RuidaLinkError);
   });
 
   it('closes the link on close()', async () => {

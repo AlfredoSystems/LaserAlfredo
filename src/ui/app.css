@@ -460,3 +460,26 @@ button.danger {
 button.danger:hover:not(:disabled) {
   background: #d83a3b;
 }
+
+.jog-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.25rem;
+  width: 9rem;
+  margin: 0 auto;
+}
+
+.jog-button {
+  padding: 0.35rem 0;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.jog-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85em;
+}

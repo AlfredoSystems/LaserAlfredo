@@ -293,12 +293,22 @@ Gotcha that bit us: the first test assumed option `02` meant absolute and sent "
 
 For jog and frame the app should send `C9 02` once per speed change, then `D9` moves. Use 100 mm/s for framing, and keep jog steps at the panel's manual speeds (50 and 200 mm/s) or below.
 
-TODO at the machine: options `01`/`03` of `D9` for the red pointer (needs someone watching); what a `D9` move does while a panel-started job runs (expect: refused); whether `D8 02`/`D8 03` pause and resume a job (they are not in the probe allowlist yet).
+### 9.4c Pause and resume (2026-11-19, laser key off)
+
+`D8 02` (pause) and `D8 03` (resume) sent during a 100 mm `D9` move changed nothing: the head kept moving at the same speed and the status word stayed `0x0D028000`. `D8 01` during the same kind of move stops it as before, and a `D8 03` after a stop does not restart it (status went `0x08100000` then back to `0x08000000` after about a second). So pause/resume apply to running jobs only, which has not been tested. The app must not offer Pause for jogs or frames; Stop is the only interruption for manual moves. Script: `docs/probes/ruida-usb-pause.ps1`.
+
+TODO at the machine, with someone at the panel: options `01`/`03` of `D9` for the red pointer; what `D9` does while a panel-started job runs; `D8 02`/`D8 03` during a job started from the panel; the status word during a running and a paused job.
 
 ### 9.5 What the app implements (milestone 3, step 1: connect and status)
 
 - `src/transport/webSerial.ts`: Web Serial link, chooser filtered to the FT245R (VID 0403, PID 6001), opened 19200 8N1 with hardware flow control. **Web Serial only exists on a secure page**: `http://localhost:5173` works, `http://192.168.x.x:5173` over the LAN does not (the panel says so). Options for LAN use later: serve over https, or the Node bridge.
 - `src/transport/ruidaConnection.ts`: scrambles with 0x88, runs one query at a time, matches each `DA 01` reply to its query, 300 ms timeout. `isAllowedLiveCommand` is the only gate to the link: it admits `DA 00 <hi> <lo>` get-queries and the stop command `D8 01`, nothing else. Unit tests prove the allowlist rejects start, moves, cuts, set-param, file transfer and power commands.
 - `src/transport/statusPoller.ts`: reads `04 21`, `04 31`, `04 00` every 200 ms. The UI shows machine-coordinate X/Y, the raw status word and a crosshair on the bed through `machineUmToJobPoint` with the Job panel's machine-zero setting. A mirrored marker means that setting is wrong, which is the cheapest test of assumption 6 in section 8.
-- Stop: `connection.stop()` writes `D8 01` immediately, skipping the query queue; the stream writer orders it right behind whatever byte is mid-write. **The command itself is unverified** (never sent to the machine). The next machine session should send it while a panel-started job runs and record the reaction and any reply byte.
-- Nothing in the app can move the head, fire or upload yet. Those arrive with their own allowlist entries only after the ACK question (U2) and the status bits (U5) are settled on the machine.
+- Stop: `connection.stop()` writes `D8 01` immediately, skipping the query queue, and cancels any jog or frame sequence in the store. Verified on manual moves (9.4a); its effect on a running job is still untested.
+
+### 9.6 Step 2: jog and frame (2026-11-19)
+
+- Allowlist now: `DA 00` queries, `D9 00/01` with option `00` (absolute) or `02` (relative), `C9 02` speed, `D8 01` stop. The red-pointer options, Z/U axes, home, pause, resume, start, file-style moves, cuts, power and file transfer are refused by `isAllowedLiveCommand`, with tests.
+- `src/drivers/ruida/motion.ts` plans every move in document space and refuses anything that leaves the bed, then maps to machine coordinates through the same `jobPointToMachineUm` the file encoder uses. Jogs are absolute moves to the planned target, so repeated jogs do not drift. Frame goes to the job's four corners at 100 mm/s, one axis at a time, waiting for the status word to drop the moving bits between moves, then returns the head to where it was.
+- Pause is deliberately absent: `D8 02` does nothing to manual moves (9.4c).
+- Not done: go-to-position by clicking the canvas, set user origin, home, running a job over USB.

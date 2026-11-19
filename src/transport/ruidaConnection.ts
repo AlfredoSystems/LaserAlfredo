@@ -1,9 +1,20 @@
-import { encodeStop, isStop } from '../drivers/ruida/control';
+import {
+  encodeMoveAbsolute,
+  encodeMoveRelative,
+  encodeSpeed,
+  encodeStop,
+  isMove,
+  isMovingStatus,
+  isSpeed,
+  isStop,
+  type Axis,
+} from '../drivers/ruida/control';
 import {
   encodeQuery,
   hex,
   isQuery,
   parseReply,
+  RUIDA_PARAMS,
   RuidaReplyError,
   type RuidaParam,
   type RuidaReply,
@@ -18,8 +29,9 @@ import type { SerialLink } from './serialLink';
  * queries get a direct reply with no checksum or ACK framing.
  *
  * Safety: `isAllowedLiveCommand` is the only gate through which bytes reach
- * the link. In this milestone it admits get-queries and the stop command,
- * nothing that moves the head, fires the tube or uploads a file.
+ * the link. It admits get-queries, laser-off single-axis moves, the speed
+ * command and stop (all verified on the machine, docs 9.4a to 9.4c). Nothing
+ * that fires the tube, starts a job or uploads a file can pass.
  */
 
 export const DEFAULT_REPLY_TIMEOUT_MS = 300;
@@ -49,8 +61,11 @@ export class RuidaCommandRefused extends Error {
 
 /** The allowlist of plain commands this connection may send. */
 export function isAllowedLiveCommand(plain: Uint8Array): boolean {
-  return isQuery(plain) || isStop(plain);
+  return isQuery(plain) || isStop(plain) || isMove(plain) || isSpeed(plain);
 }
+
+/** How long the controller may take to start moving after a move command (measured about 60 ms). */
+const MOTION_START_GRACE_MS = 400;
 
 export interface RuidaConnectionOptions {
   readonly magic?: number;
@@ -118,10 +133,43 @@ export class RuidaConnection {
   /**
    * Sends the stop command at once, ahead of any queued query. It does not
    * wait for the query in progress and never queues behind other writes
-   * from this connection.
+   * from this connection. Stops manual moves within about a second.
    */
   async stop(): Promise<void> {
     await this.send(encodeStop());
+  }
+
+  /** Speed for the moves that follow. Written immediately, in order with other commands. */
+  async setSpeed(mmPerSecond: number): Promise<void> {
+    await this.send(encodeSpeed(mmPerSecond));
+  }
+
+  /** Laser-off move of one axis to an absolute machine coordinate in mm. The caller checks the bed. */
+  async moveAbsolute(axis: Axis, mm: number): Promise<void> {
+    await this.send(encodeMoveAbsolute(axis, mm));
+  }
+
+  /** Laser-off move of one axis by a signed offset in mm. The caller checks the bed. */
+  async moveRelative(axis: Axis, mm: number): Promise<void> {
+    await this.send(encodeMoveRelative(axis, mm));
+  }
+
+  /**
+   * Resolves when the status word stops reporting motion: after a move has
+   * been seen to start, or after the start grace period if it never does
+   * (a zero-length move). Rejects on timeout or when the link closes.
+   */
+  async waitUntilIdle(timeoutMs = 60_000, pollMs = 50): Promise<number> {
+    const started = Date.now();
+    let seenMoving = false;
+    for (;;) {
+      const status = (await this.query(RUIDA_PARAMS.machineStatus)).value ?? 0;
+      const moving = isMovingStatus(status);
+      if (moving) seenMoving = true;
+      else if (seenMoving || Date.now() - started > MOTION_START_GRACE_MS) return status;
+      if (Date.now() - started > timeoutMs) throw new RuidaLinkError(`Still moving after ${timeoutMs} ms.`);
+      await new Promise<void>((resolve) => setTimeout(resolve, pollMs));
+    }
   }
 
   async close(): Promise<void> {
