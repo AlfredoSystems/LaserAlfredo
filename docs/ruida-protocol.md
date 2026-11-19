@@ -236,10 +236,10 @@ Chrome 157 is installed and Web Serial can open FTDI VCP ports directly, so the 
 | # | Question | Why it matters |
 |---|----------|----------------|
 | ~~U1~~ | Answered: no checksum on USB (9.1). | |
-| U2 | Queries are answered directly with no `0xCC`. Still open: whether **non-query commands** (moves, process control, file upload) get a `0xCC`/`0xCD` byte back on USB, and whether the PC must pace on it. | Flow control for job streaming, and the rule that stop must not wait behind queued packets. |
+| U2 | Answered for `D9` moves, `C9 02` and `D8 01`: **no byte comes back at all** (9.4a). Still open for file upload (`E8 02` …) and for running a stored job. | Flow control for job streaming. Stop is fire-and-forget and takes effect within about 1 s. |
 | ~~U3~~ | Answered: replies are scrambled with 0x88 (9.1). | |
 | ~~U4~~ | Answered: `DA 01 <hi> <lo>` + one int_35 or a C string (9.1). | |
-| ~~U5~~ | Answered for position: X = `04 21`, Y = `04 31`, µm (9.1). Still open: which bits of `04 00` mean running / paused / moving (S1: 0x10 = moving). Needs a scan while a job runs from the panel. | Status display. |
+| ~~U5~~ | Answered for position: X = `04 21`, Y = `04 31`, µm (9.1). Status word: moving = `0x0D028000`, idle = `0x08000000`, stopped by `D8 01` = `0x08100000` (9.4a). S1's "0x10 = moving" is wrong for this controller. Still open: the word's value while a panel-started job runs or is paused. | Status display. |
 | U6 | Whether the panel-key packets (`A5 50 xx`, UDP port 50207 only in S1) exist on USB, or whether jog must use `D9 00/01 <opt> <abscoord>` single-axis moves and `D8 00/01/02/03` start/stop/pause/resume. | Jog, frame, stop. |
 
 ### 9.3 Probe (read-only: nothing moves, nothing fires). Run 2026-11-14 13:26 to 13:40; results in 9.1
@@ -260,6 +260,40 @@ The probe never sends anything starting `D8`, `D9`, `88`, `89`, `A8`-`AB`, `A5`,
 - File to controller memory: `E8 02` transfer start, `E7 01 <name\0>` file name, `E8 03 <index>` select, `E8 00` delete, `D7` end of file.
 - Keep-alive `0xCE` and the `A5 50 xx` key packets are documented for the UDP command port 50207 only.
 - Replying 0 to a `DA 00 04` query is said to cause a communication error on 644XS/320/633X/654XG (S1). Some queries expect a particular answer; this only matters if we ever emulate the controller.
+
+### 9.4a Motion verified on the machine (2026-11-19, chiller and exhaust off, nothing fired)
+
+Script: `docs/probes/ruida-usb-motion.ps1`, log `ruida-usb-motion.log`. Its allowlist admits only queries, `D9 00/01` moves, `89` and `D8 01`.
+
+| Command (plain) | Result | Confidence |
+|---|---|---|
+| `D9 00 02 <int35>` | **Relative X move** by the value in µm, laser off. Negative values (two's complement int_35) work: `7F 7F 7E 63 60` = −20000 µm. Landed within 1 µm every time. | Verified |
+| `D9 01 02 <int35>` | Relative Y move, same behaviour. A 20 mm square from four moves closed to 0 µm error. | Verified |
+| `D9 00 00 <int35>` | **Absolute X move** to the value in µm, machine coordinates (head went towards X = 20 mm when told 20000). So option `02` = relative, `00` = absolute. Options `01`/`03` (red light) untested. | Verified |
+| `D8 01` | **Stop.** Halted a 30 mm move after 8.4 mm, within about 1 s of sending. No reply byte. | Verified |
+| Replies to moves and stop | **None.** No ACK, no error byte, nothing in 300 to 600 ms. The link is fire-and-forget for commands; only `DA 00` queries answer. (Answers U2 for these commands; job streaming may still differ.) | Verified |
+| `88 <absX> <absY>`, `89 <relX> <relY>` | **Ignored live.** The file-style move commands do nothing over USB outside a job; the head did not move and nothing came back. Live motion must use `D9`. | Verified |
+| Manual move speed | 5 mm/s on every `D9` move until `C9 02 <speed>` was sent; after `C9 02` 50 mm/s the next `D9` move was clearly faster. See 9.4b for the measured speeds. | Measured |
+| Status word `04 00` | `0x08000000` idle after a completed move · `0x0D028000` while moving (bits `0x05028000` set) · `0x08100000` after a move was cut short by `D8 01` (also seen right after LightBurn released the port). | Verified for these three states |
+| Position update | `04 21`/`04 31` track the head live during a move, 1 µm resolution, about 20 ms per query. | Verified |
+
+Gotcha that bit us: the first test assumed option `02` meant absolute and sent "go to 154164", which the controller read as "+154 mm". Always check targets against the bed before sending, and treat a move as relative unless the option byte is `00`.
+
+### 9.4b Speed of live moves (2026-11-19)
+
+`C9 02 <speed µm/s>` sent before a `D9` move sets that move's speed. It is a runtime value: the stored parameters `02 31` (manual fast, 200 000) and `02 32` (manual slow, 50 000) read the same before and after. Without a `C9 02` since power-up the moves ran at 5 mm/s.
+
+| `C9 02` value | Move | Average over the whole move (acceleration included) |
+|---|---|---|
+| none sent | 20 mm | 5.0 mm/s |
+| 20 000 | 10 mm | 19.3 mm/s |
+| 50 000 | 10 mm | about 17 mm/s (short move, mostly acceleration) |
+| 100 000 | 60 mm | 90.0 mm/s |
+| 200 000 | 60 mm | 133.6 mm/s |
+
+For jog and frame the app should send `C9 02` once per speed change, then `D9` moves. Use 100 mm/s for framing, and keep jog steps at the panel's manual speeds (50 and 200 mm/s) or below.
+
+TODO at the machine: options `01`/`03` of `D9` for the red pointer (needs someone watching); what a `D9` move does while a panel-started job runs (expect: refused); whether `D8 02`/`D8 03` pause and resume a job (they are not in the probe allowlist yet).
 
 ### 9.5 What the app implements (milestone 3, step 1: connect and status)
 

@@ -1,0 +1,93 @@
+17:22:41.403 [status] --- step status on COM9 (opt=2)
+17:22:41.550 [status] start X=153164 Y=51401 um status=0x08000000 cardId=0x79107910
+17:22:41.659 [status] closed
+17:22:56.270 [move1] --- step move1 on COM9 (opt=2)
+17:22:56.426 [move1] start X=153164 Y=51401 um status=0x08000000 cardId=0x79107910
+17:22:57.100 [move1] SEND moveX->154164 opt=2 plain=D9 00 02 00 00 09 34 34 -> recv(600 ms)=(none)
+17:23:01.242 [move1] after +1 mm X: X=176671 Y=51401 (dX=23507 um) status=0x0D028000
+17:23:01.864 [move1] SEND moveX->153164 opt=2 plain=D9 00 02 00 00 09 2C 4C -> recv(600 ms)=(none)
+17:23:06.012 [move1] back: X=200670 Y=51401 (dX=47506 um)
+17:23:06.130 [move1] closed
+17:23:46.850 [status] --- step status on COM9 (opt=2)
+17:23:47.043 [status] start X=405319 Y=51401 um status=0x0D028000 cardId=0x79107910
+17:23:47.165 [status] closed
+17:23:48.002 [status] --- step status on COM9 (opt=2)
+17:23:48.131 [status] start X=410919 Y=51401 um status=0x0D028000 cardId=0x79107910
+17:23:48.269 [status] closed
+17:23:49.107 [status] --- step status on COM9 (opt=2)
+17:23:49.258 [status] start X=416420 Y=51401 um status=0x0D028000 cardId=0x79107910
+17:23:49.378 [status] closed
+17:25:36.286 [status] --- step status on COM9 (opt=2)
+17:25:36.425 [status] start X=460492 Y=51401 um status=0x08100000 cardId=0x79107910
+17:25:36.545 [status] closed
+17:25:50.673 [stop] --- step stop on COM9 (opt=2)
+17:25:50.789 [stop] start X=460492 Y=51401 um status=0x08000000 cardId=0x79107910
+17:25:50.835 [stop] SEND relX 30000 opt=2 plain=D9 00 02 00 00 01 6A 30 -> recv(0 ms)=(none)
+17:25:52.440 [stop] 1.5 s in: X=468178 (moved 7686 um)
+17:25:52.861 [stop] SEND STOP D8 01 plain=D8 01 -> recv(400 ms)=(none)
+17:25:53.765 [stop] settle: settled after 891 ms at X=468929 Y=51401
+17:25:53.793 [stop] after stop: moved 8437 of 30000 um, status=0x08100000
+17:25:54.315 [stop] SEND relX -8437 opt=2 plain=D9 00 02 7F 7F 7F 3E 0B -> recv(0 ms)=(none)
+17:25:57.046 [stop] settle: settled after 2726 ms at X=460492 Y=51401
+17:25:57.074 [stop] back: dX=0 um from start, status=0x08000000
+17:25:57.197 [stop] closed
+17:26:25.778 [motion] --- step motion on COM9 (opt=2)
+17:26:25.929 [motion] start X=460492 Y=51401 um status=0x08000000 cardId=0x79107910
+17:26:25.977 [motion] SEND relX 20000 opt=2 plain=D9 00 02 00 00 01 1C 20 -> recv(0 ms)=(none)
+17:26:26.039 [motion] t=   60 ms status=0x0D028000 X=460797
+17:26:30.029 [motion] t= 4049 ms status=0x08000000 X=480491
+17:26:30.350 [motion] end: X=480491 (dX=19999) status=0x08000000
+17:26:30.387 [motion] SEND relX -20000 opt=2 plain=D9 00 02 7F 7F 7E 63 60 -> recv(0 ms)=(none)
+17:26:35.443 [motion] settle: settled after 5050 ms at X=460492 Y=51401
+17:26:35.574 [motion] closed
+17:26:50.960 [frame] --- step frame on COM9 (opt=2)
+17:26:51.114 [frame] start X=460492 Y=51401 um status=0x08000000 cardId=0x79107910
+17:26:51.162 [frame] SEND relX 20000 opt=2 plain=D9 00 02 00 00 01 1C 20 -> recv(0 ms)=(none)
+17:26:56.187 [frame] settle: settled after 5019 ms at X=480491 Y=51401
+17:26:56.196 [frame] SEND relY 20000 opt=2 plain=D9 01 02 00 00 01 1C 20 -> recv(0 ms)=(none)
+17:27:01.032 [frame] settle: settled after 4834 ms at X=480491 Y=71400
+17:27:01.041 [frame] SEND relX -20000 opt=2 plain=D9 00 02 7F 7F 7E 63 60 -> recv(0 ms)=(none)
+17:27:06.044 [frame] settle: settled after 5001 ms at X=460492 Y=71400
+17:27:06.053 [frame] SEND relY -20000 opt=2 plain=D9 01 02 7F 7F 7E 63 60 -> recv(0 ms)=(none)
+17:27:11.132 [frame] settle: settled after 5075 ms at X=460492 Y=51401
+17:27:11.136 [frame] frame done: dX=0 dY=0 um from start
+17:27:11.270 [frame] closed
+17:27:24.843 [abs] --- step abs on COM9 (opt=0)
+17:27:24.992 [abs] start X=460492 Y=51401 um status=0x08000000 cardId=0x79107910
+17:27:25.001 [abs] target 5000,51401 outside safe bed box; abort
+17:27:25.117 [abs] closed
+17:27:40.738 [abs] --- step abs on COM9 (opt=0)
+17:27:40.860 [abs] start X=460492 Y=51401 um status=0x08000000 cardId=0x79107910
+17:27:41.227 [abs] SEND D9 00 opt=0 value=20000 plain=D9 00 00 00 00 01 1C 20 -> recv(300 ms)=(none)
+17:27:42.812 [abs] 1.5 s in: X=451190 (dX=-9302)
+17:27:42.815 [abs] moving towards X=20 mm: absolute semantics. Stopping.
+17:27:43.235 [abs] SEND STOP D8 01 plain=D8 01 -> recv(400 ms)=(none)
+17:27:44.052 [abs] settle: settled after 808 ms at X=450542 Y=51401
+17:27:44.081 [abs] end: dX=-9950 um status=0x08100000
+17:27:44.188 [abs] closed
+17:30:13.276 [m2] start X=460492 Y=51401 status=0x08000000
+17:30:13.659 [m2] SEND 88 abs move X+5mm plain=88 00 00 1C 34 54 00 00 03 11 49 -> recv(300 ms)=(none)
+17:30:14.526 [m2] arrived X=460492 Y=51401 (target 465492,51401; err -5000,0 um) first motion after -1 ms, ~0.0 mm/s, status=0x08000000
+17:30:14.848 [m2] SEND 89 rel move X-5mm plain=89 58 78 00 00 -> recv(300 ms)=(none)
+17:30:15.851 [m2] arrived X=460492 Y=51401 (target 460492,51401; err 0,0 um) first motion after -1 ms, ~0.0 mm/s, status=0x08000000
+17:30:16.174 [m2] SEND C9 02 speed 50 mm/s plain=C9 02 00 00 03 06 50 -> recv(300 ms)=(none)
+17:30:16.186 [m2] SEND D9 rel X+10mm after speed plain=D9 00 02 00 00 00 4E 10 -> recv(0 ms)=(none)
+17:30:17.398 [m2] arrived X=470493 Y=51401 (target 470492,51401; err 1,0 um) first motion after 60 ms, ~17.4 mm/s, status=0x08000000
+17:30:17.406 [m2] SEND 88 abs back after speed plain=88 00 00 1C 0D 4C 00 00 03 11 49 -> recv(0 ms)=(none)
+17:30:18.423 [m2] arrived X=470493 Y=51401 (target 460492,51401; err 10001,0 um) first motion after -1 ms, ~0.0 mm/s, status=0x08000000
+17:30:18.427 [m2] end X=470493 Y=51401 dX=10001 dY=0 from start
+17:30:18.543 [m2] closed
+17:31:35.229 [m3] start X=470493 Y=51401 status=0x08000000
+17:31:35.370 [m3] params 02 31 (manual fast)=200000 02 32 (manual slow)=50000 00 05=150000 00 0C=80000
+17:31:35.534 [m3] SEND C9 02 speed 20 mm/s plain=C9 02 00 00 01 1C 20 -> recv(100 ms)=(none)
+17:31:35.560 [m3] SEND D9 rel X-10mm plain=D9 00 02 7F 7F 7F 31 70 -> recv(0 ms)=(none)
+17:31:36.538 [m3] arrived X=460492 Y=51401 (err -1,0 um) motion 517 ms for 10.0 mm = 19.3 mm/s average, status=0x08000000
+17:31:36.642 [m3] SEND C9 02 speed 100 mm/s plain=C9 02 00 00 06 0D 20 -> recv(100 ms)=(none)
+17:31:36.653 [m3] SEND D9 rel X+60mm plain=D9 00 02 00 00 03 54 60 -> recv(0 ms)=(none)
+17:31:37.738 [m3] arrived X=520492 Y=51401 (err 0,0 um) motion 667 ms for 60.0 mm = 90.0 mm/s average, status=0x08000000
+17:31:37.876 [m3] SEND C9 02 speed 200 mm/s plain=C9 02 00 00 0C 1A 40 -> recv(100 ms)=(none)
+17:31:37.887 [m3] SEND D9 rel X-60mm plain=D9 00 02 7F 7F 7C 2B 20 -> recv(0 ms)=(none)
+17:31:38.781 [m3] arrived X=460492 Y=51401 (err 0,0 um) motion 449 ms for 60.0 mm = 133.6 mm/s average, status=0x08000000
+17:31:38.844 [m3] params 02 31 (manual fast)=200000 02 32 (manual slow)=50000 00 05=150000 00 0C=80000
+17:31:38.847 [m3] end X=460492 Y=51401
+17:31:38.965 [m3] closed
