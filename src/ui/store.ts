@@ -164,7 +164,11 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ selection: next.size === 0 ? EMPTY_SELECTION : next });
     },
     selectAll() {
-      set({ selection: new Set(get().doc.shapes.map((shape) => shape.id)) });
+      // Only shapes on layers that are switched on: a layer with output off is parked, not part of the work.
+      const { doc } = get();
+      const enabled = new Set(doc.layers.filter((layer) => layer.enabled).map((layer) => layer.color));
+      const ids = doc.shapes.filter((shape) => enabled.has(shape.color)).map((shape) => shape.id);
+      set({ selection: ids.length === 0 ? EMPTY_SELECTION : new Set(ids) });
     },
     selectLayer(color) {
       const ids = get()

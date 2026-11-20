@@ -105,7 +105,7 @@ export function NestingPanel() {
       <h2 className="panel-title">Sheet</h2>
       <div className="field-grid">
         <NumberField
-          label="Width"
+          label="Width mm"
           title={`Sheet width in mm, along X. At most the bed width (${HL1060_BED.widthMm} mm).`}
           testId="nest-sheet-w"
           value={options.sheetWidthMm}
@@ -115,7 +115,7 @@ export function NestingPanel() {
           onCommit={(sheetWidthMm) => setOptions({ sheetWidthMm })}
         />
         <NumberField
-          label="Height"
+          label="Height mm"
           title={`Sheet height in mm, along Y. At most the bed height (${HL1060_BED.heightMm} mm).`}
           testId="nest-sheet-h"
           value={options.sheetHeightMm}
@@ -125,7 +125,7 @@ export function NestingPanel() {
           onCommit={(sheetHeightMm) => setOptions({ sheetHeightMm })}
         />
         <NumberField
-          label="Margin"
+          label="Margin mm"
           title="Gap in mm kept clear along every sheet edge"
           testId="nest-margin"
           value={options.marginMm}
@@ -135,7 +135,7 @@ export function NestingPanel() {
           onCommit={(marginMm) => setOptions({ marginMm })}
         />
         <NumberField
-          label="Spacing"
+          label="Spacing mm"
           title="Smallest gap in mm between two parts"
           testId="nest-spacing"
           value={options.spacingMm}
