@@ -373,3 +373,23 @@ test('shows the machine panel with nothing connected', async ({ page }) => {
   await page.getByTestId('tab-cut').click();
   await expect(page.getByTestId('export-rd')).toBeVisible();
 });
+
+test('select all skips layers whose output is off', async ({ page }) => {
+  await page.getByTestId('keep-colors').check();
+  await importSample(page, 'sample.dxf', sampleDxf());
+  const count = page.getByTestId('selection-count');
+  await page.getByTestId('workspace-canvas').focus();
+  await page.keyboard.press('Control+a');
+  await expect(count).toHaveText('2');
+
+  await page.getByLabel('Output layer #0000ff').uncheck();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('workspace-canvas').focus();
+  await page.keyboard.press('Control+a');
+  await expect(count).toHaveText('1');
+
+  await page.getByLabel('Output layer #0000ff').check();
+  await page.getByTestId('workspace-canvas').focus();
+  await page.keyboard.press('Control+a');
+  await expect(count).toHaveText('2');
+});
