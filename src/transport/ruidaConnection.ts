@@ -1,14 +1,19 @@
 import {
   encodeMoveAbsolute,
   encodeMoveRelative,
+  encodePause,
+  encodeResume,
   encodeSpeed,
   encodeStop,
   isMove,
   isMovingStatus,
+  isPause,
+  isResume,
   isSpeed,
   isStop,
   type Axis,
 } from '../drivers/ruida/control';
+import { validateJobStream, type JobStreamLimits } from '../drivers/ruida/jobStream';
 import {
   encodeQuery,
   hex,
@@ -19,7 +24,7 @@ import {
   type RuidaParam,
   type RuidaReply,
 } from '../drivers/ruida/query';
-import { RUIDA_MAGIC_644X, swizzle, unswizzleByte } from '../drivers/ruida/swizzle';
+import { RUIDA_MAGIC_644X, swizzle, unswizzle, unswizzleByte } from '../drivers/ruida/swizzle';
 import type { SerialLink } from './serialLink';
 
 /**
@@ -28,10 +33,12 @@ import type { SerialLink } from './serialLink';
  * matches each reply to its query. Verified behaviour only (docs 9.1):
  * queries get a direct reply with no checksum or ACK framing.
  *
- * Safety: `isAllowedLiveCommand` is the only gate through which bytes reach
- * the link. It admits get-queries, laser-off single-axis moves, the speed
- * command and stop (all verified on the machine, docs 9.4a to 9.4c). Nothing
- * that fires the tube, starts a job or uploads a file can pass.
+ * Safety: two gates, and nothing else writes to the link.
+ * `isAllowedLiveCommand` admits single commands: get-queries, laser-off
+ * single-axis moves, speed, stop, pause and resume (all verified on the
+ * machine, docs 9.4a to 9.4c and 9.7). `validateJobStream` admits a whole
+ * job: exactly what our encoder writes, with every power under the cap the
+ * user chose. A job is the only way the tube can be asked to fire.
  */
 
 export const DEFAULT_REPLY_TIMEOUT_MS = 300;
@@ -59,10 +66,13 @@ export class RuidaCommandRefused extends Error {
   }
 }
 
-/** The allowlist of plain commands this connection may send. */
+/** The allowlist of plain single commands this connection may send. */
 export function isAllowedLiveCommand(plain: Uint8Array): boolean {
-  return isQuery(plain) || isStop(plain) || isMove(plain) || isSpeed(plain);
+  return isQuery(plain) || isStop(plain) || isPause(plain) || isResume(plain) || isMove(plain) || isSpeed(plain);
 }
+
+/** Job bytes go out in pieces this size so a stop can slip in between them. */
+export const JOB_CHUNK_BYTES = 512;
 
 /** How long the controller may take to start moving after a move command (measured about 60 ms). */
 const MOTION_START_GRACE_MS = 400;
@@ -91,6 +101,8 @@ export class RuidaConnection {
   private readonly closeListeners = new Set<(reason: string | null) => void>();
   private readonly unsubscribe: (() => void)[] = [];
   private closed = false;
+  /** Bumped by stop(); a job being streamed stops sending when it changes. */
+  private jobToken = 0;
 
   constructor(
     private readonly link: SerialLink,
@@ -136,7 +148,35 @@ export class RuidaConnection {
    * from this connection. Stops manual moves within about a second.
    */
   async stop(): Promise<void> {
+    this.jobToken += 1;
     await this.send(encodeStop());
+  }
+
+  /** Pauses a running job. Verified: the head freezes within about 200 ms. */
+  async pause(): Promise<void> {
+    await this.send(encodePause());
+  }
+
+  /** Resumes a paused job. */
+  async resume(): Promise<void> {
+    await this.send(encodeResume());
+  }
+
+  /**
+   * Streams a job. `scrambled` is the `.rd` file as the encoder wrote it; it
+   * is unscrambled and checked by `validateJobStream` before a byte goes
+   * out. The controller starts cutting as soon as the preamble arrives.
+   * Returns false when a stop interrupted the transfer.
+   */
+  async sendJob(scrambled: Uint8Array, limits: JobStreamLimits): Promise<boolean> {
+    validateJobStream(unswizzle(scrambled, this.magic), limits);
+    if (!this.isOpen) throw new RuidaLinkError('Connection closed.');
+    const token = this.jobToken;
+    for (let offset = 0; offset < scrambled.length; offset += JOB_CHUNK_BYTES) {
+      if (token !== this.jobToken) return false;
+      await this.link.write(scrambled.subarray(offset, Math.min(offset + JOB_CHUNK_BYTES, scrambled.length)));
+    }
+    return token === this.jobToken;
   }
 
   /** Speed for the moves that follow. Written immediately, in order with other commands. */

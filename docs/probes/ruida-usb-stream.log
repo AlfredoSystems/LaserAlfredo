@@ -1,0 +1,81 @@
+15:18:15.776 [stream/plain] file C:\Users\Jacob\Documents\GitHub\LaserAlfredo\docs\probes\..\..\tests\fixtures\ruida\two-layers-two-passes-dry-run.rd : 885 bytes
+15:18:15.795 [stream/plain] safety scan ok: 125 messages, no cuts, all powers 0
+15:18:16.047 [stream/plain] before: X=153164 Y=51401 status=0x08000000 docs=20
+15:18:16.078 [stream/plain] wrote 885 bytes in 16 ms
+15:18:17.092 [stream/plain] reply within 1 s: raw=(none) plain=(none)
+15:18:17.176 [stream/plain] t=    73 ms status=0x28018401 X=120000 Y=67260
+15:18:22.608 [stream/plain] t=  5505 ms status=0x28018405 X=166600 Y=79999
+15:18:23.660 [stream/plain] t=  6559 ms status=0x28038605 X=93838 Y=41645
+15:18:24.072 [stream/plain] t=  6973 ms status=0x28010600 X=152795 Y=51391
+15:18:27.246 [stream/plain] head moved: True; X range 90000..169999 Y range 40001..79999 um
+15:18:27.306 [stream/plain] after: X=153164 Y=51401 status=0x28010600 docs=20
+15:18:27.642 [stream/plain] unsolicited leftovers: (none)
+15:18:27.775 [stream/plain] closed
+15:19:32.603 [stream/plain] file C:\Users\Jacob\Documents\GitHub\LaserAlfredo\docs\probes\..\..\tests\fixtures\ruida\two-layers-two-passes-dry-run.rd : 885 bytes
+15:19:32.619 [stream/plain] safety scan ok: 125 messages, no cuts, all powers 0
+15:19:32.768 [stream/plain] before: X=153164 Y=51401 status=0x28010600 docs=20
+15:19:32.786 [stream/plain] wrote 885 bytes in 11 ms
+15:19:33.804 [stream/plain] reply within 1 s: raw=(none) plain=(none)
+15:19:33.906 [stream/plain] t=    93 ms status=0x28018401 X=120000 Y=67260
+15:19:35.487 [stream/plain] PAUSE D8 02 sent at X=140098 Y=69956
+15:19:35.502 [stream/plain]    t=  1673 ms status=0x28018401 X=140098 Y=69956
+15:19:35.718 [stream/plain] t=  1900 ms status=0x28418403 X=139999 Y=63148
+15:19:35.718 [stream/plain]    t=  1903 ms status=0x28418403 X=139999 Y=63148
+15:19:35.926 [stream/plain] t=  2105 ms status=0x28018403 X=139999 Y=63148
+15:19:35.927 [stream/plain]    t=  2110 ms status=0x28018403 X=139999 Y=63148
+15:19:36.103 [stream/plain]    t=  2287 ms status=0x28018403 X=139999 Y=63148
+15:19:36.288 [stream/plain]    t=  2473 ms status=0x28018403 X=139999 Y=63148
+15:19:36.487 [stream/plain]    t=  2674 ms status=0x28018403 X=139999 Y=63148
+15:19:36.705 [stream/plain]    t=  2890 ms status=0x28018403 X=139999 Y=63148
+15:19:36.906 [stream/plain]    t=  3091 ms status=0x28018403 X=139999 Y=63148
+15:19:37.089 [stream/plain]    t=  3271 ms status=0x28018403 X=139999 Y=63148
+15:19:37.269 [stream/plain]    t=  3454 ms status=0x28018403 X=139999 Y=63148
+15:19:37.454 [stream/plain]    t=  3635 ms status=0x28018403 X=139999 Y=63148
+15:19:37.676 [stream/plain]    t=  3857 ms status=0x28018403 X=139999 Y=63148
+15:19:37.872 [stream/plain]    t=  4057 ms status=0x28018403 X=139999 Y=63148
+15:19:38.052 [stream/plain]    t=  4239 ms status=0x28018403 X=139999 Y=63148
+15:19:38.252 [stream/plain]    t=  4435 ms status=0x28018403 X=139999 Y=63148
+15:19:38.453 [stream/plain] RESUME D8 03 sent at X=139999 Y=63148
+15:19:38.720 [stream/plain] t=  4906 ms status=0x28818401 X=139999 Y=69101
+15:19:38.885 [stream/plain] t=  5072 ms status=0x28018401 X=139999 Y=69101
+15:19:42.986 [stream/plain] t=  9173 ms status=0x28018405 X=160577 Y=79999
+15:19:43.976 [stream/plain] t= 10158 ms status=0x28038605 X=90893 Y=40732
+15:19:44.419 [stream/plain] t= 10606 ms status=0x28010600 X=152897 Y=51401
+15:19:47.489 [stream/plain] head moved: True; X range 90000..169999 Y range 40001..79999 um
+15:19:47.587 [stream/plain] after: X=153164 Y=51401 status=0x28010600 docs=20
+15:19:47.903 [stream/plain] unsolicited leftovers: (none)
+15:19:48.037 [stream/plain] closed
+15:20:07.702 [stream/plain] file C:\Users\Jacob\Documents\GitHub\LaserAlfredo\docs\probes\..\..\tests\fixtures\ruida\two-layers-two-passes-dry-run.rd : 885 bytes
+15:20:07.735 [stream/plain] safety scan ok: 125 messages, no cuts, all powers 0
+15:20:07.885 [stream/plain] before: X=153164 Y=51401 status=0x28010600 docs=20
+15:20:07.902 [stream/plain] wrote 885 bytes in 12 ms
+15:20:08.929 [stream/plain] reply within 1 s: raw=(none) plain=(none)
+15:20:09.006 [stream/plain] t=    66 ms status=0x28018401 X=120000 Y=65523
+15:20:10.576 [stream/plain] STOP D8 01 sent at X=141338 Y=70001
+15:20:10.593 [stream/plain]    t=  1636 ms status=0x28018401 X=141338 Y=70001
+15:20:10.800 [stream/plain] t=  1856 ms status=0x28538401 X=143964 Y=57942
+15:20:10.800 [stream/plain]    t=  1860 ms status=0x28538401 X=143964 Y=57942
+15:20:10.956 [stream/plain] t=  2014 ms status=0x28110600 X=153164 Y=51401
+15:20:10.956 [stream/plain]    t=  2020 ms status=0x28110600 X=153164 Y=51401
+15:20:11.134 [stream/plain] t=  2191 ms status=0x28010600 X=153164 Y=51401
+15:20:11.134 [stream/plain]    t=  2195 ms status=0x28010600 X=153164 Y=51401
+15:20:11.319 [stream/plain]    t=  2377 ms status=0x28010600 X=153164 Y=51401
+15:20:11.480 [stream/plain]    t=  2539 ms status=0x28010600 X=153164 Y=51401
+15:20:11.658 [stream/plain]    t=  2719 ms status=0x28010600 X=153164 Y=51401
+15:20:11.836 [stream/plain]    t=  2895 ms status=0x28010600 X=153164 Y=51401
+15:20:12.018 [stream/plain]    t=  3074 ms status=0x28010600 X=153164 Y=51401
+15:20:12.209 [stream/plain]    t=  3263 ms status=0x28010600 X=153164 Y=51401
+15:20:12.386 [stream/plain]    t=  3447 ms status=0x28010600 X=153164 Y=51401
+15:20:12.569 [stream/plain]    t=  3627 ms status=0x28010600 X=153164 Y=51401
+15:20:12.755 [stream/plain]    t=  3815 ms status=0x28010600 X=153164 Y=51401
+15:20:12.936 [stream/plain]    t=  3996 ms status=0x28010600 X=153164 Y=51401
+15:20:13.104 [stream/plain]    t=  4160 ms status=0x28010600 X=153164 Y=51401
+15:20:13.305 [stream/plain]    t=  4365 ms status=0x28010600 X=153164 Y=51401
+15:20:13.468 [stream/plain]    t=  4529 ms status=0x28010600 X=153164 Y=51401
+15:20:13.638 [stream/plain]    t=  4697 ms status=0x28010600 X=153164 Y=51401
+15:20:13.810 [stream/plain]    t=  4876 ms status=0x28010600 X=153164 Y=51401
+15:20:14.025 [stream/plain]    t=  5087 ms status=0x28010600 X=153164 Y=51401
+15:20:14.037 [stream/plain] head moved: True; X range 100001..159998 Y range 49999..70001 um
+15:20:14.136 [stream/plain] after: X=153164 Y=51401 status=0x28010600 docs=20
+15:20:14.452 [stream/plain] unsolicited leftovers: (none)
+15:20:14.572 [stream/plain] closed

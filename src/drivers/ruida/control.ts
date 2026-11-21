@@ -79,3 +79,41 @@ export function isSpeed(plain: Uint8Array): boolean {
 export function isMovingStatus(status: number): boolean {
   return (status & RUIDA_STATUS_MOVING_MASK) !== 0;
 }
+
+/**
+ * Status word while a streamed job runs: `0x28018401`; paused: `0x28018403`;
+ * finished or stopped: `0x28010600` (2026-11-21). Bit 0 is "job running",
+ * bit 1 is "paused". Neither bit is set during manual moves (`0x0D028000`).
+ */
+export const RUIDA_STATUS_JOB_RUNNING_BIT = 0x01;
+export const RUIDA_STATUS_JOB_PAUSED_BIT = 0x02;
+
+export function isJobRunningStatus(status: number): boolean {
+  return (status & RUIDA_STATUS_JOB_RUNNING_BIT) !== 0;
+}
+
+export function isJobPausedStatus(status: number): boolean {
+  return (status & RUIDA_STATUS_JOB_PAUSED_BIT) !== 0;
+}
+
+/** `D8 02`: pauses a running job (head freezes within about 200 ms). No effect on manual moves. */
+export function encodePause(): Uint8Array {
+  return new Uint8Array([0xd8, 0x02]);
+}
+
+/** `D8 03`: resumes a paused job. No effect after a stop. */
+export function encodeResume(): Uint8Array {
+  return new Uint8Array([0xd8, 0x03]);
+}
+
+function equals(plain: Uint8Array, expected: Uint8Array): boolean {
+  return plain.length === expected.length && expected.every((b, i) => plain[i] === b);
+}
+
+export function isPause(plain: Uint8Array): boolean {
+  return equals(plain, encodePause());
+}
+
+export function isResume(plain: Uint8Array): boolean {
+  return equals(plain, encodeResume());
+}

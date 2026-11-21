@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isJobPausedStatus, isJobRunningStatus } from '../drivers/ruida/control';
 import { machineUmToJobPoint, type MachinePoint, type RuidaOrigin } from '../drivers/ruida/job';
 import { FRAME_SPEED_MM_S, MAX_JOG_SPEED_MM_S, planFrame, planJog } from '../drivers/ruida/motion';
 import { RUIDA_PARAMS } from '../drivers/ruida/query';
@@ -8,10 +9,12 @@ import { RuidaConnection } from '../transport/ruidaConnection';
 import type { SerialLink } from '../transport/serialLink';
 import { startStatusPoller, type MachineSample } from '../transport/statusPoller';
 import { requestWebSerialLink, webSerialUnavailableReason } from '../transport/webSerial';
-import { useJobStore } from './jobStore';
+import { encodeCurrentJob, useJobStore } from './jobStore';
 
 export type MachineStatus = 'disconnected' | 'connecting' | 'connected';
 export type MotionState = 'idle' | 'jogging' | 'framing';
+/** `sending` while bytes go out; afterwards the controller's status word decides between running, paused and idle. */
+export type JobState = 'idle' | 'sending' | 'running' | 'paused';
 
 export interface MachineInfo {
   readonly firmware: string;
@@ -38,6 +41,11 @@ export interface MachineState {
   readonly jogStepMm: number;
   readonly jogSpeedMmS: number;
   readonly motion: MotionState;
+  readonly job: JobState;
+  /** The user has confirmed lid, chiller, exhaust and material; cleared after every start. */
+  readonly readyToCut: boolean;
+  /** Name of the job last streamed, for the panel. */
+  readonly lastJobName: string | null;
 
   /** Opens the port chooser (needs a user click) and connects. */
   connect(): Promise<void>;
@@ -52,6 +60,11 @@ export interface MachineState {
   jog(dxMm: number, dyMm: number): Promise<void>;
   /** Traces the current job's bounding box with the laser off and returns to where the head was. */
   frame(): Promise<void>;
+  setReadyToCut(ready: boolean): void;
+  /** Encodes the job on screen and streams it; the controller starts at once. Needs `readyToCut`. */
+  startJob(): Promise<void>;
+  pauseJob(): Promise<void>;
+  resumeJob(): Promise<void>;
 }
 
 function message(error: unknown): string {
@@ -124,6 +137,9 @@ export const useMachineStore = create<MachineState>((set, get) => {
     jogStepMm: 10,
     jogSpeedMmS: 50,
     motion: 'idle',
+    job: 'idle',
+    readyToCut: false,
+    lastJobName: null,
 
     async connect() {
       if (get().status !== 'disconnected') return;
@@ -166,7 +182,19 @@ export const useMachineStore = create<MachineState>((set, get) => {
           info: { firmware: version.text ?? '', cardId: card.value ?? 0, machineType: type.value ?? 0 },
         });
         stopPolling = startStatusPoller(next, {
-          onSample: (sample) => set({ sample }),
+          onSample: (sample) => {
+            const current = get().job;
+            // While sending, the stream decides; afterwards the controller's status word does.
+            const job: JobState =
+              current === 'sending'
+                ? 'sending'
+                : isJobPausedStatus(sample.statusRaw)
+                  ? 'paused'
+                  : isJobRunningStatus(sample.statusRaw)
+                    ? 'running'
+                    : 'idle';
+            set(job === current ? { sample } : { sample, job });
+          },
           onError: (error) => set({ error: message(error) }),
         });
       } catch (error) {
@@ -182,7 +210,7 @@ export const useMachineStore = create<MachineState>((set, get) => {
     async disconnect() {
       const current = connection;
       teardown();
-      set({ status: 'disconnected', linkName: null, sample: null, info: null, motion: 'idle' });
+      set({ status: 'disconnected', linkName: null, sample: null, info: null, motion: 'idle', job: 'idle' });
       await current?.close();
     },
 
@@ -190,10 +218,10 @@ export const useMachineStore = create<MachineState>((set, get) => {
       const current = connection;
       if (!current) return;
       motionToken += 1;
-      set({ motion: 'idle' });
+      set({ motion: 'idle', readyToCut: false });
       try {
         await current.stop();
-        set({ stopSentAt: Date.now() });
+        set({ stopSentAt: Date.now(), job: get().job === 'sending' ? 'idle' : get().job });
       } catch (error) {
         set({ error: `Stop failed — ${message(error)}` });
       }
@@ -209,6 +237,10 @@ export const useMachineStore = create<MachineState>((set, get) => {
     },
 
     async jog(dxMm, dyMm) {
+      if (get().job !== 'idle') {
+        set({ error: 'A job is running. Stop it before jogging.' });
+        return;
+      }
       await runMotion('jogging', async (conn, token) => {
         const sample = get().sample;
         if (!sample) throw new Error('No position from the controller yet.');
@@ -220,6 +252,10 @@ export const useMachineStore = create<MachineState>((set, get) => {
     },
 
     async frame() {
+      if (get().job !== 'idle') {
+        set({ error: 'A job is running. Stop it before framing.' });
+        return;
+      }
       await runMotion('framing', async (conn, token) => {
         const sample = get().sample;
         if (!sample) throw new Error('No position from the controller yet.');
@@ -236,6 +272,57 @@ export const useMachineStore = create<MachineState>((set, get) => {
         }
         await goTo(conn, at, start, token);
       });
+    },
+
+    setReadyToCut(ready) {
+      set({ readyToCut: ready });
+    },
+
+    async startJob() {
+      const conn = connection;
+      if (!conn || get().status !== 'connected') return;
+      if (get().motion !== 'idle' || get().job !== 'idle') {
+        set({ error: 'The machine is busy. Wait or press Stop.' });
+        return;
+      }
+      if (!get().readyToCut) {
+        set({ error: 'Tick "Ready to cut" first: lid closed, chiller and exhaust on, material in place.' });
+        return;
+      }
+      set({ job: 'sending', error: null, readyToCut: false });
+      try {
+        const encoded = await encodeCurrentJob();
+        set({ lastJobName: encoded.fileName });
+        const complete = await conn.sendJob(encoded.bytes, { maxPowerCapPct: encoded.maxPowerCapPct });
+        if (!complete) {
+          set({ job: 'idle', error: 'Stopped while sending; the controller got only part of the job.' });
+          return;
+        }
+        // The poller takes over: the status word shows running until the controller finishes.
+        set({ job: 'running' });
+      } catch (error) {
+        set({ job: 'idle', error: `Not started — ${message(error)}` });
+      }
+    },
+
+    async pauseJob() {
+      const conn = connection;
+      if (!conn || get().job !== 'running') return;
+      try {
+        await conn.pause();
+      } catch (error) {
+        set({ error: `Pause failed — ${message(error)}` });
+      }
+    },
+
+    async resumeJob() {
+      const conn = connection;
+      if (!conn || get().job !== 'paused') return;
+      try {
+        await conn.resume();
+      } catch (error) {
+        set({ error: `Resume failed — ${message(error)}` });
+      }
     },
   };
 });

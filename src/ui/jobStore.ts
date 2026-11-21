@@ -51,6 +51,36 @@ export async function exportDocumentRd(doc: LaserDocument, fileName: string): Pr
   return sendRd(await jobWorker().buildJob(doc, HL1060_BED), fileName);
 }
 
+export interface EncodedJob {
+  /** The scrambled .rd bytes, exactly what Export would save. */
+  readonly bytes: Uint8Array;
+  readonly fileName: string;
+  readonly dryRun: boolean;
+  readonly maxPowerCapPct: number;
+  readonly estimateSeconds: number;
+}
+
+/**
+ * Encodes the job for the document on screen with the Job panel's settings
+ * (cap, machine zero, dry run). Throws when there is nothing to cut, the job
+ * is stale or leaves the bed. Used by the machine store to stream a job.
+ */
+export async function encodeCurrentJob(): Promise<EncodedJob> {
+  for (let i = 0; i < 20 && useJobStore.getState().builtFor !== useAppStore.getState().doc; i++) await pending;
+  const { built, builtFor, error, fileName, maxPowerCapPct, origin, dryRun } = useJobStore.getState();
+  if (!built || builtFor !== useAppStore.getState().doc) throw new Error(error ?? 'Nothing to cut.');
+  if (built.problem) throw new Error(built.problem);
+  if (built.estimate.pathCount === 0) throw new Error('Nothing to cut.');
+  const bytes = await jobWorker().encodeRd(built.job, { bed: HL1060_BED, maxPowerCapPct, origin, dryRun });
+  return {
+    bytes,
+    fileName: safeFileName(dryRun ? fileName + '-dry' : fileName, 'rd'),
+    dryRun,
+    maxPowerCapPct: dryRun ? 0 : maxPowerCapPct,
+    estimateSeconds: built.estimate.seconds,
+  };
+}
+
 export interface JobState {
   readonly status: 'idle' | 'computing' | 'ready' | 'error';
   /** The job for `builtFor`; kept while a newer one is computing so the panel doesn't flicker. */

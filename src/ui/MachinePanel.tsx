@@ -41,10 +41,12 @@ export function MachineChip() {
   const status = useMachineStore((state) => state.status);
   const sample = useMachineStore((state) => state.sample);
   const motion = useMachineStore((state) => state.motion);
+  const job = useMachineStore((state) => state.job);
   const connected = status === 'connected';
+  const activity = job !== 'idle' ? `job ${job}` : motion !== 'idle' ? motion : '';
   const text = connected
     ? sample
-      ? `Laser X ${sample.xMm.toFixed(2)}  Y ${sample.yMm.toFixed(2)} mm${motion === 'idle' ? '' : ` · ${motion}`}`
+      ? `Laser X ${sample.xMm.toFixed(2)}  Y ${sample.yMm.toFixed(2)} mm${activity ? ` · ${activity}` : ''}`
       : 'Laser connected'
     : status === 'connecting'
       ? 'Laser connecting…'
@@ -53,8 +55,32 @@ export function MachineChip() {
     <span className="machine-chip" data-testid="machine-chip">
       <span className={`machine-dot ${connected ? 'machine-dot-on' : ''}`} aria-hidden="true" />
       <span className="machine-pos">{text}</span>
+      {connected && <JobButtons compact />}
       {connected && <StopButton compact />}
     </span>
+  );
+}
+
+/** Pause and resume for a running job; hidden when no job is running. */
+function JobButtons({ compact = false }: { compact?: boolean }) {
+  const job = useMachineStore((state) => state.job);
+  const { pauseJob, resumeJob } = useMachineStore.getState();
+  if (job !== 'running' && job !== 'paused') return null;
+  const suffix = compact ? '-header' : '';
+  return job === 'running' ? (
+    <button type="button" data-testid={`job-pause${suffix}`} title="Pause the job (D8 02, verified)" onClick={() => void pauseJob()}>
+      Pause
+    </button>
+  ) : (
+    <button
+      type="button"
+      className="primary"
+      data-testid={`job-resume${suffix}`}
+      title="Resume the paused job (D8 03, verified)"
+      onClick={() => void resumeJob()}
+    >
+      Resume
+    </button>
   );
 }
 
@@ -138,11 +164,14 @@ export function MachinePanel() {
   const error = useMachineStore((state) => state.error);
   const stopSentAt = useMachineStore((state) => state.stopSentAt);
   const motion = useMachineStore((state) => state.motion);
+  const job = useMachineStore((state) => state.job);
+  const lastJobName = useMachineStore((state) => state.lastJobName);
   const origin = useJobStore((state) => state.origin);
   const built = useJobStore((state) => state.built);
   const { connect, disconnect, frame } = useMachineStore.getState();
   const connected = status === 'connected';
-  const canFrame = connected && motion === 'idle' && sample !== null && built?.job.bounds != null && built.problem === null;
+  const idle = motion === 'idle' && job === 'idle';
+  const canFrame = connected && idle && sample !== null && built?.job.bounds != null && built.problem === null;
 
   return (
     <section className="panel" aria-label="Machine" data-testid="machine-panel">
@@ -167,8 +196,15 @@ export function MachinePanel() {
             {status === 'connecting' ? 'Connecting…' : 'Connect…'}
           </button>
         )}
+        <JobButtons />
         <StopButton />
       </div>
+      {connected && job !== 'idle' && (
+        <p className="panel-warning" data-testid="machine-job-state">
+          Job {job}
+          {lastJobName ? ` (${lastJobName})` : ''}. Stop aborts it and returns the head.
+        </p>
+      )}
       {status === 'disconnected' && !unavailableReason && (
         <p className="panel-empty">Plug the laser's USB cable into this computer, close LightBurn, then connect.</p>
       )}

@@ -1,5 +1,6 @@
 import type { RuidaOrigin } from '../drivers/ruida/job';
 import { useJobStore } from './jobStore';
+import { useMachineStore } from './machineStore';
 import { NumberField } from './NumberField';
 
 function formatDuration(seconds: number): string {
@@ -30,6 +31,12 @@ export function JobPanel() {
   const dryRun = useJobStore((state) => state.dryRun);
   const { setPreview, setFraction, setMaxPowerCap, setFileName, setOrigin, setDryRun, exportRd } =
     useJobStore.getState();
+  const machineStatus = useMachineStore((state) => state.status);
+  const machineMotion = useMachineStore((state) => state.motion);
+  const machineJob = useMachineStore((state) => state.job);
+  const readyToCut = useMachineStore((state) => state.readyToCut);
+  const { setReadyToCut, startJob } = useMachineStore.getState();
+  const machineIdle = machineStatus === 'connected' && machineMotion === 'idle' && machineJob === 'idle';
 
   const estimate = built?.estimate;
   const hasCuts = (estimate?.pathCount ?? 0) > 0;
@@ -146,6 +153,33 @@ export function JobPanel() {
         onClick={() => void exportRd()}
       >
         {exporting ? 'Exporting…' : dryRun ? 'Export dry-run .rd' : 'Export .rd'}
+      </button>
+      <label
+        className="check"
+        title="Confirm before every start: lid closed, chiller and exhaust running, material in place, nobody near the head."
+      >
+        <input
+          type="checkbox"
+          checked={readyToCut}
+          disabled={!machineIdle}
+          data-testid="ready-to-cut"
+          onChange={(event) => setReadyToCut(event.target.checked)}
+        />
+        Ready to cut: lid closed, chiller and exhaust on
+      </label>
+      <button
+        type="button"
+        className="danger"
+        disabled={blocked || status === 'computing' || !machineIdle || !readyToCut}
+        data-testid="start-job"
+        title={
+          machineStatus !== 'connected'
+            ? 'Connect to the laser on the Machine tab first'
+            : 'Streams the job to the controller over USB. Cutting starts immediately. Stop aborts and returns the head.'
+        }
+        onClick={() => void startJob()}
+      >
+        {machineJob === 'sending' ? 'Sending…' : dryRun ? 'Start dry run on laser' : 'Start on laser'}
       </button>
     </section>
   );

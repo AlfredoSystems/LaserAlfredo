@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { encodeMoveAbsolute, encodeMoveRelative, encodeSpeed, encodeStop } from '../drivers/ruida/control';
+import { encodeMoveAbsolute, encodeMoveRelative, encodePause, encodeResume, encodeSpeed, encodeStop } from '../drivers/ruida/control';
+import { buildRuidaCommands, encodeRuidaJob } from '../drivers/ruida/job';
+import { JobStreamRefused } from '../drivers/ruida/jobStream';
+import { RECTANGLE_JOB, TEST_OPTIONS } from '../drivers/ruida/testJobs';
 import { encodeQuery, RUIDA_PARAMS, type RuidaParam } from '../drivers/ruida/query';
 import { RUIDA_MAGIC_644X, swizzle, unswizzle } from '../drivers/ruida/swizzle';
 import { FakeSerialLink } from './fakeSerialLink';
@@ -40,10 +43,10 @@ describe('isAllowedLiveCommand', () => {
     expect(isAllowedLiveCommand(encodeMoveRelative('x', -20))).toBe(true);
     expect(isAllowedLiveCommand(encodeMoveAbsolute('y', 51.401))).toBe(true);
     expect(isAllowedLiveCommand(encodeSpeed(100))).toBe(true);
+    expect(isAllowedLiveCommand(encodePause())).toBe(true);
+    expect(isAllowedLiveCommand(encodeResume())).toBe(true);
     for (const forbidden of [
-      [0xd8, 0x00], // start
-      [0xd8, 0x02], // pause
-      [0xd8, 0x03], // resume
+      [0xd8, 0x00], // start (a job starts through sendJob's own gate, never as a bare command)
       [0xd9, 0x00, 0x03, 0, 0, 0, 0, 0], // move with red pointer
       [0xd9, 0x02, 0x02, 0, 0, 0, 0, 0], // Z axis
       [0xd9, 0x10, 0x00], // home
@@ -185,6 +188,51 @@ describe('RuidaConnection', () => {
   it('waitUntilIdle times out while the head keeps moving', async () => {
     link.respondWith(controller({ machineStatus: 0x0d028000 }));
     await expect(connection.waitUntilIdle(80, 10)).rejects.toBeInstanceOf(RuidaLinkError);
+  });
+
+  it('streams a valid job in chunks, scrambled, after checking it against the cap', async () => {
+    const file = encodeRuidaJob(RECTANGLE_JOB, TEST_OPTIONS);
+    expect(await connection.sendJob(file, { maxPowerCapPct: 100 })).toBe(true);
+    const sent = link.writes.flatMap((w) => [...w]);
+    expect(sent).toEqual([...file]);
+    expect(link.writes.length).toBe(Math.ceil(file.length / 512));
+    expect(plainOf(link.writes[0] ?? new Uint8Array()).slice(0, 10)).toEqual([0xd8, 0x10, 0xf0, 0xe6, 0x01, 0xf1, 0x02, 0x00, 0xd8, 0x00]);
+  });
+
+  it('refuses a job above the cap without writing anything', async () => {
+    const file = encodeRuidaJob(RECTANGLE_JOB, TEST_OPTIONS); // 30 % max power
+    await expect(connection.sendJob(file, { maxPowerCapPct: 20 })).rejects.toBeInstanceOf(JobStreamRefused);
+    expect(link.writes).toHaveLength(0);
+  });
+
+  it('refuses plain bytes handed over unscrambled', async () => {
+    const plain = buildRuidaCommands(RECTANGLE_JOB, TEST_OPTIONS);
+    await expect(connection.sendJob(plain, { maxPowerCapPct: 100 })).rejects.toBeInstanceOf(JobStreamRefused);
+    expect(link.writes).toHaveLength(0);
+  });
+
+  it('a stop during streaming cuts the transfer short', async () => {
+    const big = encodeRuidaJob(
+      { ...RECTANGLE_JOB, layers: RECTANGLE_JOB.layers.map((l) => ({ ...l, passes: 60 })) },
+      TEST_OPTIONS,
+    );
+    expect(big.length).toBeGreaterThan(512 * 4);
+    let chunks = 0;
+    link.respondWith(() => {
+      chunks += 1;
+      if (chunks === 2) void connection.stop();
+      return null;
+    });
+    expect(await connection.sendJob(big, { maxPowerCapPct: 100 })).toBe(false);
+    // Two job chunks, then the stop, then nothing more.
+    expect(link.writes.length).toBe(3);
+    expect(plainOf(link.writes[2] ?? new Uint8Array())).toEqual([0xd8, 0x01]);
+  });
+
+  it('writes pause and resume scrambled', async () => {
+    await connection.pause();
+    await connection.resume();
+    expect(link.writes.map((w) => plainOf(w))).toEqual([[0xd8, 0x02], [0xd8, 0x03]]);
   });
 
   it('closes the link on close()', async () => {
