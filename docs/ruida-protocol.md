@@ -165,6 +165,10 @@ UPDATE_GOLDEN=1 pnpm vitest run src/drivers/ruida/golden.test.ts
 
 Cross-check done once, by hand: the disassembler decodes the four S3 sample files (26 857 commands) with no unknown or malformed command, and the command sequence of `rectangle-50x30.txt` matches `square_tri_test_rdworks.rd` except for the three differences in 4.5.
 
+## 7a. First runs on the machine (2026-11-21)
+
+Jacob ran two of our files from a USB stick on the RDC6445S: a dry-run export of a real part, then a 50 × 30 mm rectangle cut on scrap. Both were accepted by the panel, framed and ran where the screen showed them, at the expected size. That settles rows 1 to 5, 9, 11 and 16 of section 8 for this controller: the scramble, the value encodings, the command order, absolute machine coordinates, the element and array blocks, repeated geometry for passes and the file-name handling all work. Row 6 (machine zero) is settled for the setting Jacob picked in the Job panel after checking the jog direction against the head. Exact numbers from the rectangle still to be written here.
+
 ## 8. Unverified / needs a machine test
 
 Confidence is about "an RDC6442 will accept this and do what the description says".
@@ -240,7 +244,7 @@ Chrome 157 is installed and Web Serial can open FTDI VCP ports directly, so the 
 | # | Question | Why it matters |
 |---|----------|----------------|
 | ~~U1~~ | Answered: no checksum on USB (9.1). | |
-| U2 | Answered for `D9` moves, `C9 02` and `D8 01`: **no byte comes back at all** (9.4a). Still open for file upload (`E8 02` …) and for running a stored job. | Flow control for job streaming. Stop is fire-and-forget and takes effect within about 1 s. |
+| ~~U2~~ | Answered: nothing ever comes back except query replies, not for moves, speed, stop, pause, resume or a whole streamed job (9.4a, 9.4d). Flow control is the FT245's RTS/CTS only. | |
 | ~~U3~~ | Answered: replies are scrambled with 0x88 (9.1). | |
 | ~~U4~~ | Answered: `DA 01 <hi> <lo>` + one int_35 or a C string (9.1). | |
 | ~~U5~~ | Answered for position: X = `04 21`, Y = `04 31`, µm (9.1). Status word: moving = `0x0D028000`, idle = `0x08000000`, stopped by `D8 01` = `0x08100000` (9.4a). S1's "0x10 = moving" is wrong for this controller. Still open: the word's value while a panel-started job runs or is paused. | Status display. |
@@ -303,6 +307,21 @@ For jog and frame the app should send `C9 02` once per speed change, then `D9` m
 
 TODO at the machine, with someone at the panel: options `01`/`03` of `D9` for the red pointer; what `D9` does while a panel-started job runs; `D8 02`/`D8 03` during a job started from the panel; the status word during a running and a paused job.
 
+### 9.4d Running a job over USB (2026-11-21, laser key off, dry-run file)
+
+Script `docs/probes/ruida-usb-stream.ps1`, log `ruida-usb-stream.log`. The golden dry-run file `two-layers-two-passes-dry-run.rd` (885 bytes, laser-off moves, 0 % power) was written to the port as-is, in 256-byte chunks.
+
+| Observation | Detail |
+|---|---|
+| **The controller runs the stream at once.** | Head started within 70 ms of the last byte, traced exactly the job box (X 90.000 to 169.999, Y 40.001 to 79.999 mm), then returned to where it had been. No `E8 02` or any other prefix needed; nothing was stored (document count stayed 20). This is how RDWorks "Start" works over USB. |
+| No reply bytes | Nothing came back during or after the stream. |
+| Dry-run speed | The `88` moves ran at travel speed: 7 s for a job whose cut time is 38 s. A dry run checks geometry and order, not duration. |
+| **`D8 02` pauses the job** | Head froze within 200 ms at its current point; `D8 03` resumed it and the job finished normally. |
+| **`D8 01` aborts the job** | Within half a second the head left the path and travelled back to its start position; the job did not continue. |
+| Status word | Running `0x28018401`, paused `0x28018403`, finished or aborted `0x28010600`. Bit 0 = running, bit 1 = paused. Transients seen: `0x28418403`, `0x28818401`, `0x28538401`, `0x28038605`, `0x28110600`. Bit `0x20000000` stayed set after the first job; its meaning is unknown and it is ignored. |
+
+Panel-side runs the same day: a dry-run export of a real part and a 50 × 30 mm cut, both from a USB stick, both correct in place and size (section 7a).
+
 ### 9.5 What the app implements (milestone 3, step 1: connect and status)
 
 - `src/transport/webSerial.ts`: Web Serial link, chooser filtered to the FT245R (VID 0403, PID 6001), opened 19200 8N1 with hardware flow control. **Web Serial only exists on a secure page**: `http://localhost:5173` works, `http://192.168.x.x:5173` over the LAN does not (the panel says so). Options for LAN use later: serve over https, or the Node bridge.
@@ -315,4 +334,11 @@ TODO at the machine, with someone at the panel: options `01`/`03` of `D9` for th
 - Allowlist now: `DA 00` queries, `D9 00/01` with option `00` (absolute) or `02` (relative), `C9 02` speed, `D8 01` stop. The red-pointer options, Z/U axes, home, pause, resume, start, file-style moves, cuts, power and file transfer are refused by `isAllowedLiveCommand`, with tests.
 - `src/drivers/ruida/motion.ts` plans every move in document space and refuses anything that leaves the bed, then maps to machine coordinates through the same `jobPointToMachineUm` the file encoder uses. Jogs are absolute moves to the planned target, so repeated jogs do not drift. Frame goes to the job's four corners at 100 mm/s, one axis at a time, waiting for the status word to drop the moving bits between moves, then returns the head to where it was.
 - Pause is deliberately absent: `D8 02` does nothing to manual moves (9.4c).
-- Not done: go-to-position by clicking the canvas, set user origin, home, running a job over USB.
+- Not done: go-to-position by clicking the canvas, set user origin, home.
+
+### 9.7 Step 3: start, pause, resume a job over USB (2026-11-21)
+
+- `RuidaConnection.sendJob` is the only path that can make the tube fire. It takes the scrambled `.rd` bytes the encoder produced, unscrambles them and runs `validateJobStream`: our exact preamble, every command known to the describer, `D7` last, and no power above the cap the user set. Then it writes the file in 512-byte chunks so a stop can go out between chunks; stop also abandons the rest of the transfer.
+- `D8 02` / `D8 03` are now in the single-command allowlist; `D8 00` is not (a job starts only through `sendJob`).
+- UI: "Start on laser" on the Job panel, enabled only when connected, idle, the job fits the bed and the "Ready to cut" box is ticked; the box clears after every start and on stop. Pause/Resume appear in the header and Machine panel while the status word says running or paused. Jog and Frame are refused while a job runs.
+- Not verified: behaviour when the job stream is larger than the controller's input buffer (the FT245 and RTS/CTS should throttle; the biggest file sent so far is 885 bytes). Watch the first large job.

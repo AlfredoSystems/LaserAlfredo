@@ -372,6 +372,8 @@ test('shows the machine panel with nothing connected', async ({ page }) => {
   await expect(page.getByTestId('jog-step-label')).toHaveText('1 mm');
   await page.getByTestId('tab-cut').click();
   await expect(page.getByTestId('export-rd')).toBeVisible();
+  await expect(page.getByTestId('start-job')).toBeDisabled();
+  await expect(page.getByTestId('ready-to-cut')).toBeDisabled();
 });
 
 test('select all skips layers whose output is off', async ({ page }) => {
